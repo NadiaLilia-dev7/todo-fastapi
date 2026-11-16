@@ -4,6 +4,8 @@ from db.database import SessionLocal
 from schemas.tacheCreation import TacheCreation
 from schemas.tacheMiseAJour import TacheMiseAJour
 import crud.tache
+from fastapi import FastAPI, Depends, HTTPException
+
 
 def get_db():
     db = SessionLocal()
@@ -31,9 +33,12 @@ def getAllTache(db : Session = Depends(get_db)):
     return crud.tache.getTaches(db)
 
 
-@app.get("/taches/{tache_id}")
+@app.get("/taches/{tache_id}", status_code=200)
 def getTache(tache_id : int, db : Session = Depends(get_db)):
-    return {"message": f"Les tâches à effectuer ..{tache_id}.."}
+    une_tache = crud.tache.getTache(tache_id, db)
+    if une_tache is None:
+        raise HTTPException(status_code=404, detail="Tâche introuvable")
+    return une_tache
 
 
 @app.get("/")

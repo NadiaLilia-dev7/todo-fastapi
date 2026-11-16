@@ -45,8 +45,9 @@ def getTaches(db: Session):
     taches = db.query(Tache).order_by(Tache.id).all()
     return taches
 
-def getTache(id: int, db: Session):
-    pass
+def getTache(tache_id: int, db: Session):
+    une_tache= db.get(Tache, tache_id)
+    return une_tache
 
 def deleteTache(id: int, db: Session):
     pass

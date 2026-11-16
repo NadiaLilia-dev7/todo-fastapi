@@ -79,7 +79,7 @@ todo_fastapi/
 |---|---|---|---|---|---|
 | GET | `/` | `tache_racine` | — | — | ✅ message d'accueil |
 | GET | `/taches/` | `getAllTache` | — | `getTaches` | ✅ répond `200` avec la liste des tâches, triée par `id` |
-| GET | `/taches/{tache_id}` | `getTache` | — | `getTache` | ⏳ |
+| GET | `/taches/{tache_id}` | `getTache` | — | `getTache` | ✅ `200` avec la tâche, `404` si elle n'existe pas |
 | POST | `/taches/` | `createTache` | `TacheCreation` | `createTache` | ✅ répond `201` avec la tâche et son `id` |
 | PUT | `/taches/{tache_id}` | `updateTache` | `TacheMiseAJour` | `updateTache` | ✅ répond `200` avec la tâche modifiée |
 | DELETE | `/taches/{tache_id}` | `deleteTache` | — | `deleteTache` | ⏳ |
@@ -119,7 +119,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 |---|---|---|---|
 | `createTache(nouvelle_tache, db)` | route `createTache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : `rollback` puis `raise`. | ✅ |
 | `getTaches(db)` | route `getAllTache` | `db.query(Tache).order_by(Tache.id).all()` : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. | ✅ |
-| `getTache(id, db)` | route `getTache` | Lire une tâche par son `id`. | ⏳ |
+| `getTache(tache_id, db)` | route `getTache` | `db.get(Tache, tache_id)` : renvoie la tâche, ou `None` si elle n'existe pas. C'est la route qui transforme ce `None` en réponse `404` : `crud` ne connaît pas HTTP. | ✅ |
 | `updateTache(tache_id, tache_modifiee, db)` | route `updateTache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)`, remplace ses valeurs par celles de `tache_modifiee` (sans toucher `dateCre`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. | ✅ |
 | `deleteTache(id, db)` | route `deleteTache` | Supprimer une tâche. | ⏳ |
 
@@ -229,8 +229,9 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - [x] POST `/taches/` branché sur `crud`, répond `201` (créé)
 - [x] PUT `/taches/{tache_id}` branché sur `crud`, répond `200`
 - [x] GET `/taches/` branché sur `crud`, liste triée par `id`
-- [ ] GET `/taches/{tache_id}` et DELETE branchés sur `crud`
-- [ ] Code `404` si la tâche demandée n'existe pas
+- [x] GET `/taches/{tache_id}` branché sur `crud`, `404` si la tâche n'existe pas
+- [ ] PUT : `404` si la tâche n'existe pas (aujourd'hui : erreur 500)
+- [ ] DELETE branché sur `crud`, avec `404`
 - [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
 - [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)
 - [ ] Brancher le front sur l'API (CORS)
