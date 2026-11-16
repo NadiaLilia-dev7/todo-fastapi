@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Depends
-from todo_fastapi.backend.schemas.tacheCreation import TacheCreation
 from sqlalchemy.orm import Session
 from db.database import SessionLocal
-from crud.tache
+from schemas.tacheCreation import TacheCreation
+from schemas.tacheMiseAJour import TacheMiseAJour
+import crud.tache
 
 def get_db():
     db = SessionLocal()
@@ -40,14 +41,16 @@ def tache_racine():
     return {"message": "Je suis fastapi et j'ai reçu ton message !"}
 
 
-@app.post("/taches/")
-def createTache(t : TacheCreation, db : Session = Depends(get_db)):
-    return {"message": "Tâche reçue", "tache": t}
+@app.post("/taches/", status_code=201)
+def createTache(nouvelle_tache : TacheCreation, db : Session = Depends(get_db)):
+    return crud.tache.createTache(nouvelle_tache, db)
+
 
 
 @app.put("/taches/{tache_id}")
-def updateTache(tache_id : int, t : Tache, db : Session = Depends(get_db)):
-    return {"message": f"Je vais modifier la tâche {tache_id}", "nouvelleValeur": t}
+def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db : Session = Depends(get_db)):
+    return {"message": f"Je vais modifier la tâche {tache_id}", "nouvelleValeur": tache_modifiee}
+
 
 
 @app.delete("/taches/{tache_id}")

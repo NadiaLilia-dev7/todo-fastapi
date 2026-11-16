@@ -7,9 +7,9 @@ class Etat(str, Enum):
     ENCOURS = "En Cours"
     TERMINEE = "Terminée"
 
-class Tache(BaseModel):
+class TacheMiseAJour(BaseModel):
     titre: str = Field(min_length=1)
-    description : str = Field(min_length=1)
-    etat :  Etat
-    dataEch : date
-    dataMaj : date = date.today()
+    description: str = Field(min_length=1)
+    etat: Etat
+    dateEch: date
+    dateMaj: date = Field(default_factory=date.today)
