@@ -54,7 +54,10 @@ def createTache(nouvelle_tache : TacheCreation, db : Session = Depends(get_db)):
 
 @app.put("/taches/{tache_id}", status_code=200)
 def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db : Session = Depends(get_db)):
-    return crud.tache.updateTache (tache_id, tache_modifiee, db)
+    tache = crud.tache.updateTache(tache_id, tache_modifiee, db)
+    if tache is None:
+        raise HTTPException(status_code=404, detail="Tâche introuvable")
+    return tache
 
 
 

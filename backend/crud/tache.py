@@ -26,6 +26,8 @@ def createTache(nouvelle_tache: TacheCreation, db: Session):
 def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db: Session):
     try:
         db_tache = db.get(Tache, tache_id)
+        if db_tache is None:
+            return None
         db_tache.titre = tache_modifiee.titre
         db_tache.description = tache_modifiee.description
         db_tache.etat = tache_modifiee.etat.value
