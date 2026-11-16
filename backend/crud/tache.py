@@ -42,7 +42,8 @@ def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db: Session):
         
 
 def getTaches(db: Session):
-    pass
+    taches = db.query(Tache).order_by(Tache.id).all()
+    return taches
 
 def getTache(id: int, db: Session):
     pass

@@ -24,11 +24,11 @@ app = FastAPI(title="API de gestion des tâches",
             - Supprimer une tâche
             """)
 
-@app.get("/taches/",
+@app.get("/taches/",status_code=200,
          summary="Récupérer toutes les tâches",
          description="Toutes les tâches de la BDD se retrouvent dans un JSON")
 def getAllTache(db : Session = Depends(get_db)):
-    return {"message": "Fonction qui va récupérer toutes les tâches !"}
+    return crud.tache.getTaches(db)
 
 
 @app.get("/taches/{tache_id}")

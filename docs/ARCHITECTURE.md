@@ -78,7 +78,7 @@ todo_fastapi/
 | Méthode | URL | Route (`main.py`) | Données reçues | Appelle (`crud/tache.py`) | État |
 |---|---|---|---|---|---|
 | GET | `/` | `tache_racine` | — | — | ✅ message d'accueil |
-| GET | `/taches/` | `getAllTache` | — | `getTaches` | ⏳ |
+| GET | `/taches/` | `getAllTache` | — | `getTaches` | ✅ répond `200` avec la liste des tâches, triée par `id` |
 | GET | `/taches/{tache_id}` | `getTache` | — | `getTache` | ⏳ |
 | POST | `/taches/` | `createTache` | `TacheCreation` | `createTache` | ✅ répond `201` avec la tâche et son `id` |
 | PUT | `/taches/{tache_id}` | `updateTache` | `TacheMiseAJour` | `updateTache` | ✅ répond `200` avec la tâche modifiée |
@@ -118,7 +118,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | Fonction | Appelée par | Ce qu'elle fait | État |
 |---|---|---|---|
 | `createTache(nouvelle_tache, db)` | route `createTache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : `rollback` puis `raise`. | ✅ |
-| `getTaches(db)` | route `getAllTache` | Lire toutes les tâches. | ⏳ |
+| `getTaches(db)` | route `getAllTache` | `db.query(Tache).order_by(Tache.id).all()` : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. | ✅ |
 | `getTache(id, db)` | route `getTache` | Lire une tâche par son `id`. | ⏳ |
 | `updateTache(tache_id, tache_modifiee, db)` | route `updateTache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)`, remplace ses valeurs par celles de `tache_modifiee` (sans toucher `dateCre`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. | ✅ |
 | `deleteTache(id, db)` | route `deleteTache` | Supprimer une tâche. | ⏳ |
@@ -228,7 +228,8 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - [x] PostgreSQL dans Docker, configuration par `.env`
 - [x] POST `/taches/` branché sur `crud`, répond `201` (créé)
 - [x] PUT `/taches/{tache_id}` branché sur `crud`, répond `200`
-- [ ] GET et DELETE branchés sur `crud`
+- [x] GET `/taches/` branché sur `crud`, liste triée par `id`
+- [ ] GET `/taches/{tache_id}` et DELETE branchés sur `crud`
 - [ ] Code `404` si la tâche demandée n'existe pas
 - [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
 - [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)
