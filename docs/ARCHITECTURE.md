@@ -81,7 +81,7 @@ todo_fastapi/
 | GET | `/taches/` | `getAllTache` | — | `getTaches` | ⏳ |
 | GET | `/taches/{tache_id}` | `getTache` | — | `getTache` | ⏳ |
 | POST | `/taches/` | `createTache` | `TacheCreation` | `createTache` | ✅ répond `201` avec la tâche et son `id` |
-| PUT | `/taches/{tache_id}` | `updateTache` | `TacheMiseAJour` | `updateTache` | ⏳ |
+| PUT | `/taches/{tache_id}` | `updateTache` | `TacheMiseAJour` | `updateTache` | ✅ répond `200` avec la tâche modifiée |
 | DELETE | `/taches/{tache_id}` | `deleteTache` | — | `deleteTache` | ⏳ |
 
 La documentation interactive est générée par FastAPI sur `http://127.0.0.1:8000/docs`.
@@ -111,7 +111,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 |---|---|---|---|
 | `Etat` | `tacheCreation.py` et `tacheMiseAJour.py` | champ `etat` des deux schémas | N'autorise que `"A faire"`, `"En Cours"`, `"Terminée"`, les valeurs attendues par le front. |
 | `TacheCreation` | `tacheCreation.py` | `crud/tache.py` (type de `nouvelle_tache`), `main.py` (route POST) | Vérifie le JSON reçu pour créer une tâche ; remplit `dateCre` et `dateMaj` avec la date du jour. |
-| `TacheMiseAJour` | `tacheMiseAJour.py` | ⏳ route PUT et `crud.updateTache` | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. |
+| `TacheMiseAJour` | `tacheMiseAJour.py` | `crud/tache.py` (type de `tache_modifiee`), `main.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. |
 
 ### `crud/tache.py`
 
@@ -120,7 +120,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | `createTache(nouvelle_tache, db)` | route `createTache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : `rollback` puis `raise`. | ✅ |
 | `getTaches(db)` | route `getAllTache` | Lire toutes les tâches. | ⏳ |
 | `getTache(id, db)` | route `getTache` | Lire une tâche par son `id`. | ⏳ |
-| `updateTache(id, db)` | route `updateTache` | Modifier une tâche. | ⏳ |
+| `updateTache(tache_id, tache_modifiee, db)` | route `updateTache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)`, remplace ses valeurs par celles de `tache_modifiee` (sans toucher `dateCre`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. | ✅ |
 | `deleteTache(id, db)` | route `deleteTache` | Supprimer une tâche. | ⏳ |
 
 ### `main.py`
@@ -227,7 +227,8 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - [x] Modèle SQLAlchemy et migration Alembic
 - [x] PostgreSQL dans Docker, configuration par `.env`
 - [x] POST `/taches/` branché sur `crud`, répond `201` (créé)
-- [ ] GET, PUT et DELETE branchés sur `crud`
+- [x] PUT `/taches/{tache_id}` branché sur `crud`, répond `200`
+- [ ] GET et DELETE branchés sur `crud`
 - [ ] Code `404` si la tâche demandée n'existe pas
 - [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
 - [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)

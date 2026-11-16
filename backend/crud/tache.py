@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from models.tache import Tache
 from schemas.tacheCreation import TacheCreation
-
+from schemas.tacheMiseAJour import TacheMiseAJour
 
 def createTache(nouvelle_tache: TacheCreation, db: Session):
     try:
@@ -23,8 +23,23 @@ def createTache(nouvelle_tache: TacheCreation, db: Session):
         raise
 
 
-def updateTache(id: int, db: Session):
-    pass
+def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db: Session):
+    try:
+        db_tache = db.get(Tache, tache_id)
+        db_tache.titre = tache_modifiee.titre
+        db_tache.description = tache_modifiee.description
+        db_tache.etat = tache_modifiee.etat.value
+        db_tache.dateEch = tache_modifiee.dateEch
+        db_tache.dateMaj = tache_modifiee.dateMaj
+
+    
+        db.commit()
+        db.refresh(db_tache)
+        return db_tache
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+        
 
 def getTaches(db: Session):
     pass
