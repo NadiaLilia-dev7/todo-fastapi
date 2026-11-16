@@ -51,5 +51,15 @@ def getTache(tache_id: int, db: Session):
     une_tache= db.get(Tache, tache_id)
     return une_tache
 
-def deleteTache(id: int, db: Session):
-    pass
+def deleteTache(tache_id: int, db: Session):
+    try:
+        del_tache = db.get(Tache, tache_id)
+        if del_tache is None:
+            return None
+        db.delete(del_tache)
+        db.commit()
+        return del_tache
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+

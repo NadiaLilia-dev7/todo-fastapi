@@ -60,7 +60,9 @@ def updateTache(tache_id : int, tache_modifiee : TacheMiseAJour, db : Session = 
     return tache
 
 
-
-@app.delete("/taches/{tache_id}")
+@app.delete("/taches/{tache_id}", status_code=200)
 def deleteTache(tache_id : int, db : Session = Depends(get_db)):
-    return {"message": f"Je vais supprimer la tâche {tache_id}"}
+    tache = crud.tache.deleteTache(tache_id, db)
+    if tache is None:
+        raise HTTPException(status_code=404, detail="Tâche introuvable")
+    return tache
