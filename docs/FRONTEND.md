@@ -521,8 +521,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d   
 - [x] Décision : une tâche décochée repasse à « A faire »
 - [x] Décision : description facultative (un champ vide est envoyé comme `null`)
 - [x] ARCHITECTURE.md mis à jour : l'ancien front (HTML/JS) n'y est plus décrit
-- [ ] Historique Git réécrit : ancien front retiré de tous les commits, auteur des commits corrigé
-- [ ] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
+- [x] Historique Git réécrit : ancien front retiré de tous les commits, auteur des commits corrigé
+- [x] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
 - [ ] Nom et logo de l'application choisis
 - [ ] Police de la maquette confirmée
 

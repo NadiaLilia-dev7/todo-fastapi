@@ -290,8 +290,8 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 
 ### Étape 2 — Git et GitHub
 
-- [ ] Historique réécrit : ancien front retiré de tous les commits, auteur des commits corrigé (adresse « noreply » GitHub)
-- [ ] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
+- [x] Historique réécrit : ancien front retiré de tous les commits, auteur des commits corrigé (adresse « noreply » GitHub)
+- [x] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
 
 ### Étape 3 — L'API dans Docker
 
