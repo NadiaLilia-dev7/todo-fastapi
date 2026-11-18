@@ -19,18 +19,18 @@ Une API REST qui permet de créer, lire, modifier et supprimer des tâches (CRUD
 | Migrations | Alembic | 1.20.1 |
 | Base de données | PostgreSQL, dans Docker | 17 |
 | Configuration | python-dotenv + fichier `.env` | 1.2.4 |
-| Front | HTML / JS sans framework | provisoire, remplacé par un front React |
+| Front | React + JavaScript (Vite, React Router) | ⏳ en préparation : voir [FRONTEND.md](FRONTEND.md) |
 
 ---
 
 ## 2. Ce qui tourne où
 
-Trois programmes, chacun à l'écoute sur son propre port. Tous tournent sur la machine de développement (Ubuntu sous WSL).
+Chaque programme est à l'écoute sur son propre port. Tous tournent sur la machine de développement (Ubuntu sous WSL). Le front React est en préparation (voir [FRONTEND.md](FRONTEND.md)).
 
 ```
 Navigateur
-   │  le front (HTML/JS) est servi par Go Live  → port 5500
-   │  le JavaScript du front appelle l'API ↓
+   │  ⏳ le front React (serveur Vite → port 5173)
+   │  le JavaScript du front appellera l'API ↓
 uvicorn  →  application FastAPI (main.py)       → port 8000
    │  SQLAlchemy + psycopg2 ↓
 Docker : conteneur postgres-todo (PostgreSQL 17) → port 5433 de la machine
@@ -51,8 +51,9 @@ todo_fastapi/
 ├── .gitignore            ce que Git ignore : venv/, __pycache__/, .env
 ├── docker-compose.yml    lance PostgreSQL dans Docker
 ├── docs/
-│   └── ARCHITECTURE.md   ce document
-├── frontend/             le front (index.html, detail.html, js/, style/, data/)
+│   ├── ARCHITECTURE.md   ce document
+│   └── FRONTEND.md       le cahier des charges et la cartographie du front
+├── frontend/             ⏳ le front React (voir docs/FRONTEND.md)
 └── backend/              ← uvicorn et alembic se lancent depuis ce dossier
     ├── venv/             bibliothèques Python du projet (jamais dans Git)
     ├── requirements.txt  liste des bibliothèques et de leurs versions
@@ -284,16 +285,35 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - [x] GET `/taches/{tache_id}` branché sur `crud`, `404` si la tâche n'existe pas
 - [x] PUT : `404` si la tâche n'existe pas
 - [x] DELETE branché sur `crud`, avec `404`
-- [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
+- [x] Cahier des charges du front validé ([FRONTEND.md](FRONTEND.md)) ; décision : description facultative (2026-11-18)
+- [x] Ce document mis à jour : l'ancien front (HTML/JS) n'y est plus décrit
+
+### Étape 2 — Git et GitHub
+
+- [ ] Historique réécrit : ancien front retiré de tous les commits, auteur des commits corrigé (adresse « noreply » GitHub)
+- [ ] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
+
+### Étape 3 — L'API dans Docker
+
+- [ ] `docker compose up` lance la base et l'API (`db:5432`, `0.0.0.0`, `alembic upgrade head` au démarrage ; `root_path` en production)
+
+### Étape 4 — Le contrat de l'API, avant le front
+
+- [ ] Tests automatiques (pytest + TestClient) sur une **base de test dédiée** : `get_db` remplacé par `app.dependency_overrides`, jamais exécutés sur la base `apitache`
+- [ ] `dateCre` et `dateMaj` retirés des schémas d'entrée, écrits par `crud` en UTC — avec leurs tests
+- [ ] Migration : `dateCre` et `dateMaj` en `timestamp with time zone`, conversion explicite des lignes existantes — avec ses tests
+- [ ] Description facultative dans les schémas : `null` accepté, chaîne vide refusée — avec ses tests
 - [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)
-- [ ] `dateCre` et `dateMaj` retirés des schémas d'entrée, écrits par `crud` en UTC
-- [ ] Migration : `dateCre` et `dateMaj` en `timestamp with time zone`, conversion explicite des lignes existantes
-- [ ] Brancher le front sur l'API (CORS)
+- [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
+
+### Étape 5 — Au moment où le front en a besoin (chaque route avec ses tests)
+
+- [ ] Brancher le front sur l'API (CORS, origines lues dans le `.env`)
 - [ ] Filtres `terminee`, `dateEchMin`, `dateEchMax` sur `GET /taches/`, tri par `dateEch` puis `id`
 - [ ] `GET /taches/compteurs?dateRef=…`, déclarée avant `/taches/{tache_id}`
 - [ ] `PATCH /taches/{tache_id}` (modification partielle : champs absents ignorés, `null` refusé sauf pour `description`, `.value` pour `etat`)
-- [x] Décision : description facultative (Nadia, 2026-11-18)
-- [ ] Description facultative dans les schémas : `null` accepté, chaîne vide refusée
-- [ ] Tests automatiques (pytest + TestClient)
-- [ ] API dans Docker : `docker compose up` lance tout le projet (`db:5432`, `0.0.0.0`, `root_path` en production)
+
+### Étapes 6 et 7
+
+- [ ] Toute l'application (base, API, front) lancée par `docker compose up`
 - [ ] README

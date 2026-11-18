@@ -520,22 +520,25 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d   
 - [x] Cahier des charges validé (ce document), le 2026-11-18
 - [x] Décision : une tâche décochée repasse à « A faire »
 - [x] Décision : description facultative (un champ vide est envoyé comme `null`)
-- [ ] Historique Git nettoyé : ancien front retiré, auteur des commits corrigé
+- [x] ARCHITECTURE.md mis à jour : l'ancien front (HTML/JS) n'y est plus décrit
+- [ ] Historique Git réécrit : ancien front retiré de tous les commits, auteur des commits corrigé
+- [ ] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
 - [ ] Nom et logo de l'application choisis
 - [ ] Police de la maquette confirmée
 
-**Backend nécessaire au front** (détails dans ARCHITECTURE.md)
+**Backend, avant le front** (détails dans ARCHITECTURE.md, étapes 3 et 4)
 
 - [ ] API dans Docker (`0.0.0.0`, `db:5432`, `root_path` en production)
-- [ ] Tests pytest des routes existantes
+- [ ] Tests pytest des routes existantes, sur une base de test dédiée (`get_db` remplacé), jamais sur la base `apitache`
+- [ ] Changements de contrat décidés à la relecture, avec leurs tests : `dateCre` et `dateMaj` retirés des schémas d'entrée et écrits par `crud` ; migration en horodatages UTC (`timestamptz`) ; description facultative (`null` accepté, chaîne vide refusée)
 - [ ] `Etat` défini dans un seul fichier, `response_model` sur les routes
-- [ ] `dateCre` et `dateMaj` retirés des schémas d'entrée, remplis par `crud`
-- [ ] Migration : `dateCre` et `dateMaj` en horodatages UTC (`timestamptz`)
+
+**Backend, au moment où le front en a besoin** (chaque route avec ses tests)
+
 - [ ] CORS, origines lues dans le `.env`
 - [ ] Filtres `GET /taches/?terminee=…&dateEchMin=…&dateEchMax=…`, tri par échéance puis `id`
 - [ ] `GET /taches/compteurs?dateRef=…`, déclarée avant `/taches/{tache_id}`
 - [ ] `PATCH /taches/{tache_id}` (modification partielle : champs absents ignorés, `null` refusé sauf pour `description`)
-- [ ] Description facultative : `null` accepté, chaîne vide refusée
 
 **Front**
 
