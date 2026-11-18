@@ -83,8 +83,13 @@ todo_fastapi/
 | POST | `/taches/` | `createTache` | `TacheCreation` | `createTache` | ✅ répond `201` avec la tâche et son `id` |
 | PUT | `/taches/{tache_id}` | `updateTache` | `TacheMiseAJour` | `updateTache` | ✅ `200` avec la tâche modifiée, `404` si elle n'existe pas |
 | DELETE | `/taches/{tache_id}` | `deleteTache` | — | `deleteTache` | ✅ `200` avec la tâche supprimée, `404` si elle n'existe pas |
+| GET | `/taches/?terminee=…&dateEchMin=…&dateEchMax=…` | `getAllTache` | paramètres d'URL, tous facultatifs | `getTaches` | ⏳ filtres demandés par le front : `terminee=true` (état « Terminée ») ou `false` (tous les autres) ; échéance comprise entre `dateEchMin` et `dateEchMax` (bornes incluses) ; tri par `dateEch` puis `id` |
+| GET | `/taches/compteurs?dateRef=AAAA-MM-JJ` | à nommer | `dateRef` : la date du jour **de l'utilisateur** | à créer | ⏳ `200` avec `{aujourdhui, prochainement, enRetard, terminees}`, comptés par PostgreSQL en une seule requête |
+| PATCH | `/taches/{tache_id}` | à nommer | schéma de modification partielle (tous les champs facultatifs) | à créer | ⏳ ne modifie que les champs envoyés (cocher : `{"etat": "Terminée"}` ; décocher : `{"etat": "A faire"}`) ; un `null` explicite est refusé (`422`), sauf pour `description` ; `200`, `404`, `422` |
 
 La documentation interactive est générée par FastAPI sur `http://127.0.0.1:8000/docs`.
+
+**⏳ Piège d'ordre des routes.** FastAPI essaie les routes dans l'ordre où elles sont déclarées dans `main.py`. Si `GET /taches/{tache_id}` est déclarée avant `GET /taches/compteurs`, l'URL `/taches/compteurs` correspond à la première : FastAPI essaie de lire `"compteurs"` comme `tache_id`, échoue (ce n'est pas un entier) et répond `422`. La route `/taches/compteurs` doit donc être déclarée **avant** `/taches/{tache_id}`.
 
 ---
 
@@ -104,24 +109,44 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | Nom | Type | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `Tache` | classe (modèle SQLAlchemy) | `crud/tache.py`, `alembic/env.py` | Représente une ligne de la table `tache`. SQLAlchemy ne sait enregistrer que des objets de ce type. L'import dans `env.py` est indispensable : sans lui, Alembic ne voit pas la table. |
+| `dateCre`, `dateMaj` | colonnes de `Tache` | `crud/tache.py` | ⏳ Passeront de `Date` à `DateTime(timezone=True)` (`timestamp with time zone` dans PostgreSQL) : ce sont des instants, enregistrés en UTC. `dateEch` reste une `Date`. Voir section 7. |
 
 ### `schemas/`
 
 | Nom | Défini dans | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `Etat` | `tacheCreation.py` et `tacheMiseAJour.py` | champ `etat` des deux schémas | N'autorise que `"A faire"`, `"En Cours"`, `"Terminée"`, les valeurs attendues par le front. |
-| `TacheCreation` | `tacheCreation.py` | `crud/tache.py` (type de `nouvelle_tache`), `main.py` (route POST) | Vérifie le JSON reçu pour créer une tâche ; remplit `dateCre` et `dateMaj` avec la date du jour. |
-| `TacheMiseAJour` | `tacheMiseAJour.py` | `crud/tache.py` (type de `tache_modifiee`), `main.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. |
+| `TacheCreation` | `tacheCreation.py` | `crud/tache.py` (type de `nouvelle_tache`), `main.py` (route POST) | Vérifie le JSON reçu pour créer une tâche ; remplit `dateCre` et `dateMaj` avec la date du jour. ⏳ `dateCre` et `dateMaj` seront retirés du schéma : aujourd'hui, un client peut les envoyer et imposer une fausse date. Le schéma ne gardera que `titre`, `description`, `etat`, `dateEch`, et c'est `crud` qui écrira les dates. ⏳ `description` deviendra facultative (voir ci-dessous). |
+| `TacheMiseAJour` | `tacheMiseAJour.py` | `crud/tache.py` (type de `tache_modifiee`), `main.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. ⏳ `dateMaj` sera retiré de la même façon, et écrit par `crud` ; `description` deviendra facultative. |
+| schéma de réponse | à créer | `response_model` des routes | ⏳ Décrit exactement le JSON renvoyé : `id`, `titre`, `description`, `etat`, `dateEch` (date), `dateCre` et `dateMaj` (horodatages UTC). |
+| schéma de modification partielle | à créer | route PATCH | ⏳ Les mêmes champs que `TacheMiseAJour`, tous facultatifs mais jamais nuls (sauf `description`) ; `crud` ne modifie que ceux qui ont été envoyés. Voir les deux pièges ci-dessous. |
+
+⏳ **Description facultative (décidé par Nadia).** Dans les trois schémas d'entrée, `description: str | None = Field(default=None, min_length=1)` : `null` est accepté, la chaîne vide `""` est refusée (`422`). Une tâche sans description est donc toujours enregistrée `NULL`, jamais `""`, et aucun filtre n'a à tester les deux. Le front envoie `null` quand le champ est vide. La colonne accepte déjà `NULL` (migration `658d76614555`) : aucune migration n'est nécessaire.
+
+**⏳ Deux pièges du schéma de modification partielle** (vérifiés avec Pydantic 2.14.3 et Python 3.12.3) :
+
+1. **« Facultatif » ne veut pas dire « peut valoir `null` ».** Avec `titre: str | None = None`, le JSON `{"titre": null}` est accepté et `model_dump(exclude_unset=True)` renvoie `{'titre': None}` : `crud` effacerait le titre. Les champs qui ne doivent jamais être nuls gardent donc leur vrai type, avec une valeur par défaut :
+
+   ```python
+   titre: str = Field(default=None, min_length=1)
+   description: str | None = Field(default=None, min_length=1)   # seule exception : peut valoir null
+   etat: Etat = None
+   dateEch: date = None
+   ```
+
+   Pydantic ne vérifie pas la valeur par défaut (un champ absent ne provoque pas d'erreur), mais il vérifie toute valeur envoyée : `{"titre": null}`, `{"etat": null}` et `{"dateEch": null}` reçoivent une réponse `422` (types `string_type`, `enum`, `date_type`). `crud` applique ensuite `model_dump(exclude_unset=True)` : les champs envoyés, et seulement eux.
+2. **Garder `.value` pour `etat`, y compris dans PATCH.** `model_dump()` renvoie le membre de l'énumération (`Etat.TERMINEE`), pas son texte. En Python 3.12, `str(Etat.TERMINEE)` donne `'Etat.TERMINEE'` ; seul `Etat.TERMINEE.value` donne `'Terminée'`. `crud` remplace donc `etat` par sa `.value` avant d'écrire, comme le font déjà `createTache` et `updateTache`.
 
 ### `crud/tache.py`
 
 | Fonction | Appelée par | Ce qu'elle fait | État |
 |---|---|---|---|
-| `createTache(nouvelle_tache, db)` | route `createTache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : `rollback` puis `raise`. | ✅ |
-| `getTaches(db)` | route `getAllTache` | `db.query(Tache).order_by(Tache.id).all()` : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. | ✅ |
+| `createTache(nouvelle_tache, db)` | route `createTache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : `rollback` puis `raise`. ⏳ Écrira `dateCre` et `dateMaj` elle-même, avec la même valeur `datetime.now(timezone.utc)`. | ✅ |
+| `getTaches(db)` | route `getAllTache` | `db.query(Tache).order_by(Tache.id).all()` : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. ⏳ Recevra les filtres `terminee`, `dateEchMin`, `dateEchMax` et triera par `dateEch` puis `id`. | ✅ |
 | `getTache(tache_id, db)` | route `getTache` | `db.get(Tache, tache_id)` : renvoie la tâche, ou `None` si elle n'existe pas. C'est la route qui transforme ce `None` en réponse `404` : `crud` ne connaît pas HTTP. | ✅ |
-| `updateTache(tache_id, tache_modifiee, db)` | route `updateTache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)` (renvoie `None` si elle n'existe pas, et la route répond `404`), remplace ses valeurs par celles de `tache_modifiee` (sans toucher `dateCre`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. | ✅ |
+| `updateTache(tache_id, tache_modifiee, db)` | route `updateTache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)` (renvoie `None` si elle n'existe pas, et la route répond `404`), remplace ses valeurs par celles de `tache_modifiee` (sans toucher `dateCre`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. ⏳ Écrira `dateMaj` elle-même, avec `datetime.now(timezone.utc)`. | ✅ |
 | `deleteTache(tache_id, db)` | route `deleteTache` | `db.get` pour retrouver la tâche (`None` si elle n'existe pas), `db.delete` la met en attente de suppression, `commit` envoie le `DELETE`. Sans `commit`, rien ne serait supprimé alors que l'API répondrait 200. En cas d'erreur : `rollback` puis `raise`. | ✅ |
+| à nommer (`tache_id`, modifications, `db`) | route PATCH | `db.get` (`None` : la route répond `404`) ; `donnees = modifications.model_dump(exclude_unset=True)` ; si `etat` est présent, il est remplacé par sa `.value` ; chaque champ reçu est appliqué à la tâche ; `dateMaj = datetime.now(timezone.utc)` ; `commit`, `refresh`. En cas d'erreur : `rollback` puis `raise`. | ⏳ |
 
 ### `main.py`
 
@@ -156,7 +181,26 @@ Front : POST /taches/  {"titre": "Courses", "description": "lait", "etat": "A fa
 
 ---
 
-## 7. Configuration et secrets
+## 7. Dates, heures et fuseaux horaires
+
+⏳ Règles adoptées pour que l'API fonctionne pour un utilisateur à Paris, à Montréal ou à Tokyo, changements d'heure compris. Elles s'appliquent avec la migration et les modifications de `schemas/` et `crud/` décrites plus haut.
+
+L'API manipule **deux sortes de dates**, qui ne se traitent pas de la même façon :
+
+| Champ | Ce qu'il représente | Python | PostgreSQL | JSON | Écrit par |
+|---|---|---|---|---|---|
+| `dateEch` | un jour du calendrier de l'utilisateur (« à faire le 20 novembre ») | `date` | `date` | `"2026-11-20"` | l'utilisateur |
+| `dateCre`, `dateMaj` | un instant précis (« créée à ce moment-là ») | `datetime` avec fuseau UTC | `timestamp with time zone` | `"2026-11-18T21:30:00Z"` | le serveur (`crud`) |
+
+1. **Les instants sont enregistrés en UTC.** UTC n'a ni heure d'été ni heure d'hiver : une heure UTC désigne un seul instant, sans ambiguïté. `crud` utilise `datetime.now(timezone.utc)`, jamais `datetime.now()` (heure de la machine, qui dépend de son réglage) ni `datetime.utcnow()` (heure sans fuseau, déclarée obsolète depuis Python 3.12).
+2. **La conversion à l'heure locale se fait uniquement à l'affichage, dans le navigateur.** Le navigateur connaît le fuseau de l'appareil et ses règles de changement d'heure. `Intl.DateTimeFormat` s'en sert : la même valeur `2026-11-18T21:30:00Z` s'affiche 22:30 à Paris (UTC+1 en hiver), 16:30 à Montréal (UTC−5), et 06:30 le 19 novembre à Tokyo (UTC+9). Le serveur ne fait jamais ce calcul : il n'a pas besoin de connaître les fuseaux, et ne peut donc pas se tromper de règle.
+3. **`dateEch` n'a pas de fuseau.** Le 20 novembre est le 20 novembre partout. La transformer en instant (minuit UTC) la ferait afficher le 19 sur le continent américain.
+4. **« Aujourd'hui » est fourni par le navigateur.** Pour les filtres et les compteurs, l'API reçoit la date du jour de l'utilisateur (`dateEchMin`, `dateEchMax`, `dateRef`) au lieu de la calculer : à 0 h 30 à Paris, un serveur réglé sur UTC est encore la veille.
+5. **Aucune API externe.** Le fuseau de l'utilisateur vient de son navigateur ; le serveur n'en a pas besoin.
+
+---
+
+## 8. Configuration et secrets
 
 Toutes les valeurs propres à une machine sont dans `.env`, à la racine du projet :
 
@@ -172,7 +216,7 @@ Toutes les valeurs propres à une machine sont dans `.env`, à la racine du proj
 
 ---
 
-## 8. Base de données et migrations
+## 9. Base de données et migrations
 
 La structure des tables n'est jamais modifiée à la main : elle passe par Alembic.
 
@@ -187,12 +231,13 @@ alembic current                                                  # affiche la mi
 | Migration | Contenu |
 |---|---|
 | `658d76614555_creation_table_tache` | Crée la table `tache` (7 colonnes) et l'index `ix_tache_id` |
+| ⏳ à créer | `dateCre` et `dateMaj` : `date` → `timestamp with time zone`. Le fichier généré doit être relu et complété : dans `op.alter_column`, l'option `postgresql_using='"dateCre"::timestamp AT TIME ZONE \'UTC\''` convertit les lignes existantes en minuit UTC du jour enregistré ; `downgrade` fait l'inverse avec `("dateCre" AT TIME ZONE 'UTC')::date`. Même chose pour `dateMaj`. Sans conversion explicite, PostgreSQL utiliserait le fuseau réglé sur le serveur, qui dépend de la machine. |
 
 Une migration déjà appliquée ne se modifie plus : on en crée une nouvelle.
 
 ---
 
-## 9. Lancer le projet
+## 10. Lancer le projet
 
 ```bash
 # 1. la base (depuis todo_fastapi/)
@@ -208,9 +253,16 @@ alembic upgrade head
 uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 ```
 
+### ⏳ L'API dans Docker : quatre réglages à prévoir
+
+1. **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` les surchargera donc dans sa rubrique `environment` (`POSTGRES_HOST=db`, `POSTGRES_PORT=5432`), qui l'emporte sur le `.env`.
+2. **uvicorn écoute sur `0.0.0.0`** (`--host 0.0.0.0`). Dans un conteneur, un serveur qui n'écoute que sur `127.0.0.1` refuse les requêtes transmises par Docker, qui arrivent par la carte réseau du conteneur. Le port reste publié sur `127.0.0.1` de la machine dans `docker-compose.yml`.
+3. **En production, derrière nginx, `root_path="/api"`** (option `--root-path /api` d'uvicorn). nginx reçoit `/api/taches/`, retire le préfixe et transmet `/taches/` à `api:8000`. `root_path` indique à FastAPI son adresse publique, pour que la documentation `/api/docs` charge `/api/openapi.json`.
+4. **Les clients appellent les chemins exacts** (`/taches/` avec la barre oblique finale, `/taches/4` sans). Sinon FastAPI répond par une redirection construite avec l'adresse qu'il voit, `http://api:8000/…`, que le navigateur ne peut pas joindre.
+
 ---
 
-## 10. Bonnes pratiques appliquées
+## 11. Bonnes pratiques appliquées
 
 - **Une responsabilité par fichier** : routes (`main.py`), accès aux données (`crud/`), structure des tables (`models/`), validation (`schemas/`), connexion (`db/`).
 - **Validation à l'entrée** : tout ce qui arrive du front passe par un schéma Pydantic avant d'atteindre la base.
@@ -221,7 +273,7 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 
 ---
 
-## 11. Feuille de route
+## 12. Feuille de route
 
 - [x] Routes FastAPI et schémas Pydantic
 - [x] Modèle SQLAlchemy et migration Alembic
@@ -234,7 +286,14 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - [x] DELETE branché sur `crud`, avec `404`
 - [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
 - [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)
+- [ ] `dateCre` et `dateMaj` retirés des schémas d'entrée, écrits par `crud` en UTC
+- [ ] Migration : `dateCre` et `dateMaj` en `timestamp with time zone`, conversion explicite des lignes existantes
 - [ ] Brancher le front sur l'API (CORS)
+- [ ] Filtres `terminee`, `dateEchMin`, `dateEchMax` sur `GET /taches/`, tri par `dateEch` puis `id`
+- [ ] `GET /taches/compteurs?dateRef=…`, déclarée avant `/taches/{tache_id}`
+- [ ] `PATCH /taches/{tache_id}` (modification partielle : champs absents ignorés, `null` refusé sauf pour `description`, `.value` pour `etat`)
+- [x] Décision : description facultative (Nadia, 2026-11-18)
+- [ ] Description facultative dans les schémas : `null` accepté, chaîne vide refusée
 - [ ] Tests automatiques (pytest + TestClient)
-- [ ] API dans Docker : `docker compose up` lance tout le projet
+- [ ] API dans Docker : `docker compose up` lance tout le projet (`db:5432`, `0.0.0.0`, `root_path` en production)
 - [ ] README
