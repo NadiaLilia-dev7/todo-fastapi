@@ -327,6 +327,7 @@ Deux règles valent pour toutes les étapes :
 - [x] CRUD complet branché sur `crud` : POST (`201`), GET liste triée par `id`, GET par `id`, PUT et DELETE (`404` si la tâche n'existe pas)
 - [x] **Étape 1** : cahier des charges du front validé ([FRONTEND.md](FRONTEND.md)), avec les décisions « tâche décochée → A faire » et « description facultative » ; l'ancien front n'est plus décrit dans ce document
 - [x] **Étape 2** : historique réécrit (ancien front retiré de tous les commits, auteur corrigé avec l'adresse « noreply » GitHub) ; dépôt privé sur GitHub et premier envoi
+- [x] **Étape 3** : la base et l'API tournent dans Docker (`docker compose up -d`), avec un mode développement qui recharge le code automatiquement
 
 ### Étape 3 — L'API dans Docker
 
@@ -335,7 +336,7 @@ Deux règles valent pour toutes les étapes :
 - [x] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
 - [x] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
 - [x] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
-- [ ] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
+- [x] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
 
 ### Étape 4 — Le contrat de l'API, avant le front
 
