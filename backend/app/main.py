@@ -2,6 +2,9 @@
 from fastapi import FastAPI
 
 from app.api import accueil, taches
+from app.core.journaux import configurer_journaux
+
+configurer_journaux()
 
 app = FastAPI(title="API de gestion des tâches",
              description=

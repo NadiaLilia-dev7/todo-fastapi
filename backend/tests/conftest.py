@@ -4,6 +4,7 @@ Les tests ne touchent jamais la base de l'application : le moteur de l'applicati
 est lui-même dirigé vers la base de test, et un garde-fou vérifie la base réellement
 utilisée avant toute suppression ou écriture.
 """
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,7 @@ def recreer_base_de_test() -> None:
     moteur.dispose()
 
 
-def lancer_alembic(config: Config, commande, *arguments) -> None:
+def lancer_alembic(config: Config, commande: Callable[..., None], *arguments: str) -> None:
     """Lance une commande Alembic sur la connexion de l'application, après le garde-fou."""
     with database.engine.begin() as connexion:
         verifier_base_de_test(connexion.scalar(text("SELECT current_database()")))
@@ -55,7 +56,7 @@ def lancer_alembic(config: Config, commande, *arguments) -> None:
 
 
 @pytest.fixture(scope="session")
-def config_alembic():
+def config_alembic() -> Iterator[Config]:
     """Une fois pour tous les tests : la base de test, construite par les migrations."""
     recreer_base_de_test()
     config = Config(str(FICHIER_ALEMBIC))
@@ -65,13 +66,13 @@ def config_alembic():
 
 
 @pytest.fixture
-def alembic(config_alembic):
+def alembic(config_alembic: Config) -> Callable[..., None]:
     """Lance une commande Alembic sur la base de test, garde-fou compris."""
     return lambda commande, *arguments: lancer_alembic(config_alembic, commande, *arguments)
 
 
 @pytest.fixture
-def client(config_alembic):
+def client(config_alembic: Config) -> Iterator[TestClient]:
     """Pour chaque test : une table vide et l'API, dont le moteur vise la base de test."""
     with database.engine.begin() as connexion:
         connexion.execute(text("TRUNCATE tache RESTART IDENTITY"))

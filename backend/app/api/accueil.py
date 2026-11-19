@@ -5,5 +5,5 @@ router = APIRouter(tags=["accueil"])
 
 
 @router.get("/")
-def tache_racine():
+def accueil() -> dict[str, str]:
     return {"message": "Je suis fastapi et j'ai reçu ton message !"}

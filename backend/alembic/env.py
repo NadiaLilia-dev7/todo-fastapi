@@ -16,9 +16,11 @@ from app.models.tache import Tache  # noqa: F401
 # L'objet Config d'Alembic : il donne accès aux réglages de alembic.ini
 config = context.config
 
-# Les journaux d'Alembic sont réglés dans alembic.ini. disable_existing_loggers=False :
-# appelé depuis les tests, Alembic ne doit pas couper les journaux de l'application.
-if config.config_file_name is not None:
+# Les journaux d'Alembic sont réglés dans alembic.ini, mais seulement en ligne de commande.
+# Quand les tests transmettent leur connexion, on ne touche pas aux journaux : fileConfig
+# retirerait les handlers du logger racine (dont ceux de pytest) et le réglerait sur WARNING,
+# ce qui rendrait invisibles les journaux INFO de l'application pendant les tests.
+if config.config_file_name is not None and "connection" not in config.attributes:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Les tables que connaît le code : comparées à la base par --autogenerate et par « alembic check »
