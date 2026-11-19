@@ -40,7 +40,7 @@ Docker, réseau privé du projet
 
 - **Ordre de démarrage** : l'API attend que la base soit « healthy » (vérification `pg_isready` toutes les 5 secondes), applique les migrations (`alembic upgrade head`), puis lance uvicorn. Si la base est déjà à jour, Alembic ne fait rien.
 - **Les données** sont dans le volume `todo_data` : un conteneur peut être supprimé et recréé sans perte.
-- ⏳ **Mode développement (étape 3.3)** : le code sera monté dans le conteneur et rechargé automatiquement. D'ici là, une modification du code demande `docker compose up -d --build`.
+- **Mode développement** : `docker compose up` lit automatiquement `docker-compose.override.yml`. Le dossier `backend/` y est monté dans le conteneur et uvicorn tourne avec `--reload` : une modification du code est prise en compte en une seconde, sans reconstruire l'image. Le `venv` monté est masqué par un volume vide, sinon le rechargement surveillerait ses 1 247 fichiers Python (22 % de processeur mesurés, contre 1 % une fois masqué).
 
 ---
 
@@ -52,6 +52,7 @@ todo_fastapi/
 ├── .env.example          modèle du .env, sans mot de passe (dans Git)
 ├── .gitignore            ce que Git ignore : venv/, __pycache__/, .env
 ├── docker-compose.yml    lance la base (db) et l'API (api) dans Docker
+├── docker-compose.override.yml  réglages de développement, lus automatiquement : code monté, --reload
 ├── docs/
 │   ├── ARCHITECTURE.md   ce document
 │   └── FRONTEND.md       le cahier des charges et la cartographie du front
@@ -257,6 +258,8 @@ docker compose logs api       # migrations Alembic, puis « Uvicorn running »
 # puis ouvrir http://localhost:8000/docs
 ```
 
+En développement, `docker-compose.override.yml` est lu automatiquement : le code de `backend/` est monté dans le conteneur et l'API se recharge à chaque modification. Pas besoin de `--build`, sauf si le `Dockerfile` ou `requirements.txt` change.
+
 ### Sans Docker pour l'API (venv)
 
 Utile pour déboguer l'API pas à pas dans VS Code. Le conteneur `api` occupe le port 8000 : on l'arrête d'abord.
@@ -331,7 +334,7 @@ Deux règles valent pour toutes les étapes :
 
 - [x] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
 - [x] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
-- [ ] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
+- [x] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
 - [ ] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
 
 ### Étape 4 — Le contrat de l'API, avant le front

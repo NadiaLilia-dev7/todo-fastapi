@@ -1,0 +1,10 @@
+# Réglages de développement : Compose les ajoute automatiquement à docker-compose.yml
+services:
+  api:
+    # La commande du Dockerfile, avec --reload : l'API redémarre à chaque modification du code
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000 --reload"]
+    volumes:
+      # Mon code est monté dans le conteneur : il voit mes modifications tout de suite
+      - ./backend:/app
+      # Le venv de ma machine est masqué : le rechargement le surveillerait pour rien
+      - /app/venv
