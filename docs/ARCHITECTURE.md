@@ -62,6 +62,11 @@ todo_fastapi/
     ├── requirements.txt  liste des bibliothèques et de leurs versions
     ├── Dockerfile        recette de l'image de l'API (Python 3.12.16, utilisateur api, migrations puis uvicorn)
     ├── .dockerignore     ce qui n'entre jamais dans l'image : venv/, __pycache__/, .env
+    ├── requirements-dev.txt  outils de développement (pytest, httpx), jamais dans l'image
+    ├── pytest.ini        réglages de pytest : où sont les tests, d'où importer le code
+    ├── tests/
+    │   ├── conftest.py   base de test dédiée (apitache_test), get_db remplacé, table vidée avant chaque test
+    │   └── test_taches.py  11 tests des 6 routes (200, 201, 404, 422)
     ├── main.py           les routes de l'API + get_db
     ├── db/database.py    la connexion : DATABASE_URL, engine, SessionLocal, Base
     ├── models/tache.py   la table tache (modèle SQLAlchemy)
@@ -276,6 +281,19 @@ alembic upgrade head
 uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 ```
 
+### Lancer les tests
+
+Les tests tournent dans le venv. Ils utilisent la base `apitache_test`, créée automatiquement au premier lancement sur le serveur PostgreSQL du conteneur `db`, qui doit tourner. Ils ne touchent jamais `apitache` : `get_db` est remplacé par `app.dependency_overrides`, et `tests/conftest.py` refuse toute base dont le nom ne finit pas par `_test`.
+
+```bash
+# depuis todo_fastapi/backend/, venv activé
+pip install -r requirements-dev.txt   # une seule fois : pytest et httpx
+pytest                                # tous les tests : « 11 passed »
+pytest -v                             # le détail, test par test
+```
+
+L'avertissement `StarletteDeprecationWarning` sur httpx est attendu : il vient de Starlette et n'empêche pas les tests de tourner.
+
 ### L'API dans Docker : quatre réglages
 
 1. ✅ **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` reçoit donc ses variables **une par une** dans sa rubrique `environment` : `POSTGRES_USER`, `POSTGRES_PASSWORD` et `POSTGRES_DB` reprises du `.env`, et `POSTGRES_HOST=db`, `POSTGRES_PORT=5432` écrits en dur pour le réseau Docker. On n'utilise pas `env_file`, qui transmettrait **tout** le `.env` au conteneur.
@@ -301,7 +319,7 @@ Validées avec le mentor le 2026-11-19. L'étape où chacune est faite figure da
 - ✅ **Images Docker en version exacte** (`python:3.12.16-slim-trixie`, `postgres:17.12-trixie`), étape 3. Avec `postgres:17` tout court, un `docker compose pull` peut changer de version sans prévenir. La version exacte rend l'installation reproductible. `17.12` est la version qui tourne déjà : les données ne sont pas touchées.
 - ✅ **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
 - ✅ **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
-- **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
+- ✅ **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
 - **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
 - **`app/core/config.py` : configuration typée avec pydantic-settings**, étape 4.3. Une classe `Settings` déclare chaque variable avec son type : s'il en manque une, l'API refuse de démarrer avec un message qui la nomme, au lieu de planter plus tard sur une adresse de base contenant `None`. L'adresse est construite avec `sqlalchemy.engine.URL.create()`, qui protège les caractères spéciaux du mot de passe. Aujourd'hui, la f-string casse si le mot de passe contient `@` ou `/` : c'est pour ça qu'il a été généré en hexadécimal. Elle est définie une seule fois et réutilisée par Alembic.
 - **Routes dans `app/api/taches.py`, avec un `APIRouter`**, étape 4.4. `main.py` ne fait plus qu'assembler : création de l'application, CORS, inclusion des routeurs. Il reste le point de départ, court et lisible. Chaque ressource a son fichier de routes : la future table `projet` aura le sien sans allonger `main.py`.
@@ -342,7 +360,7 @@ Deux règles valent pour toutes les étapes :
 
 **Produit :** une API testée automatiquement, rangée dans `app/`, configurée par une classe typée, avec un contrat de données définitif (dates UTC, description facultative, réponses décrites par `response_model`).
 
-- [ ] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`) : `requirements-dev.txt` (pytest, et httpx qu'exige le `TestClient` de FastAPI) ; `tests/conftest.py` (`get_db` remplacé par `app.dependency_overrides`, refus de s'exécuter si la base visée est `apitache`) ; tests des six routes actuelles (`200`, `201`, `404`, `422`). → commit « Tests : pytest sur une base de test dédiée »
+- [x] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`) : `requirements-dev.txt` (pytest, et httpx qu'exige le `TestClient` de FastAPI) ; `tests/conftest.py` (`get_db` remplacé par `app.dependency_overrides`, refus de s'exécuter si la base visée est `apitache`) ; tests des six routes actuelles (`200`, `201`, `404`, `422`). → commit « Tests : pytest sur une base de test dédiée »
 - [ ] **4.2** Regroupement dans `app/`, **en une seule fois** : `git mv`, imports, `alembic/env.py`, commande uvicorn du `Dockerfile`, documentation. Tests au vert avant et après. → commit « Structure : code de l'API regroupé dans app/ »
 - [ ] **4.3** `app/core/config.py` : classe `Settings` (pydantic-settings), refus de démarrer s'il manque une variable, adresse construite avec `URL.create()`, réutilisée par Alembic. → commit « Configuration : Settings et URL.create() »
 - [ ] **4.4** `app/api/taches.py` : routes dans un `APIRouter` ; `main.py` ne fait plus qu'assembler. → commit « Routes : APIRouter »
