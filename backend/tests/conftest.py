@@ -2,14 +2,14 @@
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from app.db.database import Base, DATABASE_URL
+from app.core.config import settings
+from app.db.database import Base
 from app.main import app, get_db
 
 # La base de test : même serveur, même utilisateur, avec « _test » au bout du nom
-URL_APPLICATION = make_url(DATABASE_URL)
+URL_APPLICATION = settings.database_url
 URL_TEST = URL_APPLICATION.set(database=f"{URL_APPLICATION.database}_test")
 
 # Garde-fou : les tests refusent de tourner sur une base qui n'est pas une base de test
