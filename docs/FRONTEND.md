@@ -225,7 +225,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 **Trois règles d'écriture des requêtes :**
 
-1. **Les chemins sont écrits exactement comme les déclare l'API** (aujourd'hui dans `app/main.py`, à terme dans `app/api/taches.py`) : `/taches/` avec la barre oblique finale pour la liste et l'ajout, `/taches/4` et `/taches/compteurs` sans. Sinon FastAPI répond par une redirection vers l'autre forme, et derrière nginx cette redirection pointe vers une adresse que le navigateur ne peut pas joindre (`http://api:8000/…`, voir section 9).
+1. **Les chemins sont écrits exactement comme les déclare l'API** (dans `app/api/taches.py`) : `/taches/` avec la barre oblique finale pour la liste et l'ajout, `/taches/4` et `/taches/compteurs` sans. Sinon FastAPI répond par une redirection vers l'autre forme, et derrière nginx cette redirection pointe vers une adresse que le navigateur ne peut pas joindre (`http://api:8000/…`, voir section 9).
 2. **Les paramètres d'URL sont construits avec `URLSearchParams`**, jamais en collant des chaînes : il encode les espaces et les accents (`"Terminée"` devient `Termin%C3%A9e`). Les filtres absents ne sont pas ajoutés, sinon `URLSearchParams` écrirait le texte `undefined` dans l'URL.
 3. **Le signal d'annulation et le délai maximal sont combinés** : `AbortSignal.any([signal, AbortSignal.timeout(10000)])`. Les deux cas se distinguent par le nom de l'erreur levée par `fetch` : `AbortError` (annulation voulue, transmise telle quelle et ignorée par `useTaches`) ou `TimeoutError` (délai dépassé, traité comme un serveur injoignable).
 

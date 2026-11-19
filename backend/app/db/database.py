@@ -12,3 +12,12 @@ SessionLocal = sessionmaker(
 )
 
 Base = declarative_base()
+
+
+def get_db():
+    """Ouvre une session pour une requête, et la ferme à la fin, même en cas d'erreur."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
