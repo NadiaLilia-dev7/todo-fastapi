@@ -5,8 +5,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from db.database import Base, DATABASE_URL
-from main import app, get_db
+from app.db.database import Base, DATABASE_URL
+from app.main import app, get_db
 
 # La base de test : même serveur, même utilisateur, avec « _test » au bout du nom
 URL_APPLICATION = make_url(DATABASE_URL)

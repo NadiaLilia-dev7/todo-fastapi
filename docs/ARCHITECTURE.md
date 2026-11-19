@@ -57,36 +57,40 @@ todo_fastapi/
 │   ├── ARCHITECTURE.md   ce document
 │   └── FRONTEND.md       le cahier des charges et la cartographie du front
 ├── frontend/             ⏳ le front React (voir docs/FRONTEND.md)
-└── backend/              ← uvicorn et alembic se lancent depuis ce dossier
+└── backend/              ← uvicorn, alembic et pytest se lancent depuis ce dossier
     ├── venv/             bibliothèques Python du projet (jamais dans Git)
     ├── requirements.txt  liste des bibliothèques et de leurs versions
+    ├── requirements-dev.txt  outils de développement (pytest, httpx), jamais dans l'image
     ├── Dockerfile        recette de l'image de l'API (Python 3.12.16, utilisateur api, migrations puis uvicorn)
     ├── .dockerignore     ce qui n'entre jamais dans l'image : venv/, __pycache__/, .env
-    ├── requirements-dev.txt  outils de développement (pytest, httpx), jamais dans l'image
     ├── pytest.ini        réglages de pytest : où sont les tests, d'où importer le code
+    ├── app/              ← le code de l'API : un seul paquet Python
+    │   ├── __init__.py   fait de app/ un paquet (idem dans chaque sous-dossier)
+    │   ├── main.py       les routes de l'API + get_db
+    │   ├── db/database.py    la connexion : DATABASE_URL, engine, SessionLocal, Base
+    │   ├── models/tache.py   la table tache (modèle SQLAlchemy)
+    │   ├── schemas/
+    │   │   ├── tacheCreation.py   JSON accepté pour créer une tâche
+    │   │   └── tacheMiseAJour.py  JSON accepté pour modifier une tâche
+    │   └── crud/
+    │       ├── __init__.py   charge crud.tache, pour que « from app import crud » suffise
+    │       └── tache.py      les actions sur la table : créer, lire, modifier, supprimer
     ├── tests/
     │   ├── conftest.py   base de test dédiée (apitache_test), get_db remplacé, table vidée avant chaque test
     │   └── test_taches.py  11 tests des 6 routes (200, 201, 404, 422)
-    ├── main.py           les routes de l'API + get_db
-    ├── db/database.py    la connexion : DATABASE_URL, engine, SessionLocal, Base
-    ├── models/tache.py   la table tache (modèle SQLAlchemy)
-    ├── schemas/
-    │   ├── tacheCreation.py   JSON accepté pour créer une tâche
-    │   └── tacheMiseAJour.py  JSON accepté pour modifier une tâche
-    ├── crud/tache.py     les actions sur la table : créer, lire, modifier, supprimer
     ├── alembic.ini       réglages d'Alembic (sans adresse de base : elle vient du .env)
     └── alembic/
         ├── env.py        montre les modèles et l'adresse de la base à Alembic
         └── versions/     un fichier par migration
 ```
 
-**Pourquoi séparer `main.py` et `crud/` :** `main.py` gère le HTTP (URL, méthodes, codes de réponse) ; `crud/` gère uniquement la base. Chaque fichier a une seule responsabilité : on peut modifier l'un sans casser l'autre, et on sait toujours où chercher.
+**Pourquoi séparer `app/main.py` et `app/crud/` :** `app/main.py` gère le HTTP (URL, méthodes, codes de réponse) ; `app/crud/` gère uniquement la base. Chaque fichier a une seule responsabilité : on peut modifier l'un sans casser l'autre, et on sait toujours où chercher.
 
 ---
 
 ## 4. Les routes de l'API
 
-| Méthode | URL | Route (`main.py`) | Données reçues | Appelle (`crud/tache.py`) | État |
+| Méthode | URL | Route (`app/main.py`) | Données reçues | Appelle (`app/crud/tache.py`) | État |
 |---|---|---|---|---|---|
 | GET | `/` | `tache_racine` | — | — | ✅ message d'accueil |
 | GET | `/taches/` | `getAllTache` | — | `getTaches` | ✅ répond `200` avec la liste des tâches, triée par `id` |
@@ -100,37 +104,37 @@ todo_fastapi/
 
 La documentation interactive est générée par FastAPI sur `http://127.0.0.1:8000/docs`.
 
-**⏳ Piège d'ordre des routes.** FastAPI essaie les routes dans l'ordre où elles sont déclarées dans `main.py`. Si `GET /taches/{tache_id}` est déclarée avant `GET /taches/compteurs`, l'URL `/taches/compteurs` correspond à la première : FastAPI essaie de lire `"compteurs"` comme `tache_id`, échoue (ce n'est pas un entier) et répond `422`. La route `/taches/compteurs` doit donc être déclarée **avant** `/taches/{tache_id}`.
+**⏳ Piège d'ordre des routes.** FastAPI essaie les routes dans l'ordre où elles sont déclarées dans `app/main.py`. Si `GET /taches/{tache_id}` est déclarée avant `GET /taches/compteurs`, l'URL `/taches/compteurs` correspond à la première : FastAPI essaie de lire `"compteurs"` comme `tache_id`, échoue (ce n'est pas un entier) et répond `422`. La route `/taches/compteurs` doit donc être déclarée **avant** `/taches/{tache_id}`.
 
 ---
 
 ## 5. Cartographie : qui est défini où, et qui l'appelle
 
-### `db/database.py`
+### `app/db/database.py`
 
 | Nom | Type | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `DATABASE_URL` | variable | `database.py` (`create_engine`), `alembic/env.py` (`set_main_option`) | Adresse complète de la base, assemblée à partir du `.env`. Définie à un seul endroit pour ne jamais recopier le mot de passe. |
 | `engine` | objet SQLAlchemy | `database.py` (`SessionLocal`) | Sait joindre PostgreSQL et gère le pool de connexions (5 + 10 en renfort par défaut). |
-| `SessionLocal` | fabrique de sessions | `main.py` (`get_db`) | Crée une nouvelle session à chaque requête. |
-| `Base` | classe mère | `models/tache.py`, `alembic/env.py` (`Base.metadata`) | Toute classe qui hérite de `Base` devient une table. `Base.metadata` contient la liste des tables, lue par Alembic. |
+| `SessionLocal` | fabrique de sessions | `app/main.py` (`get_db`) | Crée une nouvelle session à chaque requête. |
+| `Base` | classe mère | `app/models/tache.py`, `alembic/env.py` (`Base.metadata`) | Toute classe qui hérite de `Base` devient une table. `Base.metadata` contient la liste des tables, lue par Alembic. |
 
-### `models/tache.py`
+### `app/models/tache.py`
 
 | Nom | Type | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
-| `Tache` | classe (modèle SQLAlchemy) | `crud/tache.py`, `alembic/env.py` | Représente une ligne de la table `tache`. SQLAlchemy ne sait enregistrer que des objets de ce type. L'import dans `env.py` est indispensable : sans lui, Alembic ne voit pas la table. |
-| `dateCre`, `dateMaj` | colonnes de `Tache` | `crud/tache.py` | ⏳ Passeront de `Date` à `DateTime(timezone=True)` (`timestamp with time zone` dans PostgreSQL) : ce sont des instants, enregistrés en UTC. `dateEch` reste une `Date`. Voir section 7. |
+| `Tache` | classe (modèle SQLAlchemy) | `app/crud/tache.py`, `alembic/env.py` | Représente une ligne de la table `tache`. SQLAlchemy ne sait enregistrer que des objets de ce type. L'import dans `env.py` est indispensable : sans lui, Alembic ne voit pas la table. |
+| `dateCre`, `dateMaj` | colonnes de `Tache` | `app/crud/tache.py` | ⏳ Passeront de `Date` à `DateTime(timezone=True)` (`timestamp with time zone` dans PostgreSQL) : ce sont des instants, enregistrés en UTC. `dateEch` reste une `Date`. Voir section 7. |
 
 ⏳ **Réécriture en SQLAlchemy 2 (étape 4.6).** Le modèle passera au style SQLAlchemy 2 (`DeclarativeBase`, `Mapped`, `mapped_column`). Avec ce style, l'acceptation de `NULL` découle du type : `Mapped[str]` donne une colonne `NOT NULL`, `Mapped[str | None]` une colonne qui accepte `NULL`. Seule `description` sera `Mapped[str | None]`. Les autres colonnes passeront en `NOT NULL`, après vérification qu'aucune ligne existante n'a de valeur vide. Aujourd'hui, toutes les colonnes acceptent `NULL` : une tâche sans titre peut être enregistrée.
 
-### `schemas/`
+### `app/schemas/`
 
 | Nom | Défini dans | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `Etat` | `tacheCreation.py` et `tacheMiseAJour.py` | champ `etat` des deux schémas | N'autorise que `"A faire"`, `"En Cours"`, `"Terminée"`, les valeurs attendues par le front. |
-| `TacheCreation` | `tacheCreation.py` | `crud/tache.py` (type de `nouvelle_tache`), `main.py` (route POST) | Vérifie le JSON reçu pour créer une tâche ; remplit `dateCre` et `dateMaj` avec la date du jour. ⏳ `dateCre` et `dateMaj` seront retirés du schéma : aujourd'hui, un client peut les envoyer et imposer une fausse date. Le schéma ne gardera que `titre`, `description`, `etat`, `dateEch`, et c'est `crud` qui écrira les dates. ⏳ `description` deviendra facultative (voir ci-dessous). |
-| `TacheMiseAJour` | `tacheMiseAJour.py` | `crud/tache.py` (type de `tache_modifiee`), `main.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. ⏳ `dateMaj` sera retiré de la même façon, et écrit par `crud` ; `description` deviendra facultative. |
+| `TacheCreation` | `tacheCreation.py` | `app/crud/tache.py` (type de `nouvelle_tache`), `app/main.py` (route POST) | Vérifie le JSON reçu pour créer une tâche ; remplit `dateCre` et `dateMaj` avec la date du jour. ⏳ `dateCre` et `dateMaj` seront retirés du schéma : aujourd'hui, un client peut les envoyer et imposer une fausse date. Le schéma ne gardera que `titre`, `description`, `etat`, `dateEch`, et c'est `crud` qui écrira les dates. ⏳ `description` deviendra facultative (voir ci-dessous). |
+| `TacheMiseAJour` | `tacheMiseAJour.py` | `app/crud/tache.py` (type de `tache_modifiee`), `app/main.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche. Pas de `dateCre` : une modification ne change pas la date de création. ⏳ `dateMaj` sera retiré de la même façon, et écrit par `crud` ; `description` deviendra facultative. |
 | schéma de réponse | à créer | `response_model` des routes | ⏳ Décrit exactement le JSON renvoyé : `id`, `titre`, `description`, `etat`, `dateEch` (date), `dateCre` et `dateMaj` (horodatages UTC). |
 | schéma de modification partielle | à créer | route PATCH | ⏳ Les mêmes champs que `TacheMiseAJour`, tous facultatifs mais jamais nuls (sauf `description`) ; `crud` ne modifie que ceux qui ont été envoyés. Voir les deux pièges ci-dessous. |
 
@@ -150,7 +154,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
    Pydantic ne vérifie pas la valeur par défaut (un champ absent ne provoque pas d'erreur), mais il vérifie toute valeur envoyée : `{"titre": null}`, `{"etat": null}` et `{"dateEch": null}` reçoivent une réponse `422` (types `string_type`, `enum`, `date_type`). `crud` applique ensuite `model_dump(exclude_unset=True)` : les champs envoyés, et seulement eux.
 2. **Garder `.value` pour `etat`, y compris dans PATCH.** `model_dump()` renvoie le membre de l'énumération (`Etat.TERMINEE`), pas son texte. En Python 3.12, `str(Etat.TERMINEE)` donne `'Etat.TERMINEE'` ; seul `Etat.TERMINEE.value` donne `'Terminée'`. `crud` remplace donc `etat` par sa `.value` avant d'écrire, comme le font déjà `createTache` et `updateTache`.
 
-### `crud/tache.py`
+### `app/crud/tache.py`
 
 | Fonction | Appelée par | Ce qu'elle fait | État |
 |---|---|---|---|
@@ -161,18 +165,18 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | `deleteTache(tache_id, db)` | route `deleteTache` | `db.get` pour retrouver la tâche (`None` si elle n'existe pas), `db.delete` la met en attente de suppression, `commit` envoie le `DELETE`. Sans `commit`, rien ne serait supprimé alors que l'API répondrait 200. En cas d'erreur : `rollback` puis `raise`. | ✅ |
 | à nommer (`tache_id`, modifications, `db`) | route PATCH | `db.get` (`None` : la route répond `404`) ; `donnees = modifications.model_dump(exclude_unset=True)` ; si `etat` est présent, il est remplacé par sa `.value` ; chaque champ reçu est appliqué à la tâche ; `dateMaj = datetime.now(timezone.utc)` ; `commit`, `refresh`. En cas d'erreur : `rollback` puis `raise`. | ⏳ |
 
-### `main.py`
+### `app/main.py`
 
 | Nom | Appelé par | Pourquoi il existe |
 |---|---|---|
 | `get_db()` | **FastAPI**, via `Depends(get_db)` dans les routes | Ouvre une session au début de la requête (`yield db`) et la ferme à la fin (`finally: db.close()`), même en cas d'erreur. Sans fermeture, les connexions ne reviennent pas dans le pool et l'API se bloque. |
-| `app` | les décorateurs `@app.get`, `@app.post`… et **uvicorn** (`uvicorn main:app`) | L'application FastAPI. |
+| `app` | les décorateurs `@app.get`, `@app.post`… et **uvicorn** (`uvicorn app.main:app`) | L'application FastAPI. |
 | les routes (`tache_racine`, `getAllTache`, `getTache`, `createTache`, `updateTache`, `deleteTache`) | **FastAPI**, quand une requête arrive sur leur URL | Reçoivent la requête, appellent la fonction de `crud`, renvoient la réponse. |
 
 ### Trois pièges de lecture
 
 1. **Les routes et `get_db` ne sont appelées nulle part dans le code.** C'est FastAPI qui les appelle quand une requête arrive.
-2. **`main.py` et `crud/tache.py` ont des fonctions de même nom** (`createTache`, `getTache`…). Ce sont deux fonctions différentes. `main.py` fait `import crud.tache` et appelle `crud.tache.createTache(...)` avec le nom complet. Avec `from crud.tache import createTache`, la route `def createTache` de `main.py` remplacerait la fonction importée, et la route s'appellerait elle-même.
+2. **`app/main.py` et `app/crud/tache.py` ont des fonctions de même nom** (`createTache`, `getTache`…). Ce sont deux fonctions différentes. `app/main.py` fait `from app import crud` et appelle `crud.tache.createTache(...)` avec le nom complet ; c'est `app/crud/__init__.py` qui rend `crud.tache` disponible. Avec `from app.crud.tache import createTache`, la route `def createTache` de `app/main.py` remplacerait la fonction importée, et la route s'appellerait elle-même.
 3. **Deux mondes portent le nom « tâche ».** `TacheCreation` / `TacheMiseAJour` (Pydantic) décrivent le JSON qui **entre** dans l'API. `Tache` (SQLAlchemy) décrit une **ligne de la table**. `crud` passe de l'un à l'autre : `Tache(titre=nouvelle_tache.titre, ...)`. C'est pour ça que les noms de champs sont identiques des deux côtés (`dateEch` partout).
 
 ---
@@ -181,12 +185,12 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 
 ```
 Front : POST /taches/  {"titre": "Courses", "description": "lait", "etat": "A faire", "dateEch": "2026-11-20"}
- → FastAPI vérifie le JSON avec TacheCreation            schemas/tacheCreation.py   (sinon : erreur 422)
- → FastAPI appelle get_db() → SessionLocal()             main.py → db/database.py
- → FastAPI appelle la route createTache(nouvelle_tache, db)   main.py
-     → crud.tache.createTache(nouvelle_tache, db)             crud/tache.py
-         → Tache(...) puis add, commit, refresh          models/tache.py + SQLAlchemy
-         → INSERT INTO tache ... → PostgreSQL (Docker)   via psycopg2, port 5433
+ → FastAPI vérifie le JSON avec TacheCreation            app/schemas/tacheCreation.py   (sinon : erreur 422)
+ → FastAPI appelle get_db() → SessionLocal()             app/main.py → app/db/database.py
+ → FastAPI appelle la route createTache(nouvelle_tache, db)   app/main.py
+     → crud.tache.createTache(nouvelle_tache, db)             app/crud/tache.py
+         → Tache(...) puis add, commit, refresh          app/models/tache.py + SQLAlchemy
+         → INSERT INTO tache ... → PostgreSQL (Docker)   via psycopg2, db:5432
      ← la tâche, avec l'id créé par PostgreSQL
  ← FastAPI la renvoie au front en JSON
  → get_db() reprend après yield → db.close()
@@ -196,7 +200,7 @@ Front : POST /taches/  {"titre": "Courses", "description": "lait", "etat": "A fa
 
 ## 7. Dates, heures et fuseaux horaires
 
-⏳ Règles adoptées pour que l'API fonctionne pour un utilisateur à Paris, à Montréal ou à Tokyo, changements d'heure compris. Elles s'appliquent avec la migration et les modifications de `schemas/` et `crud/` décrites plus haut.
+⏳ Règles adoptées pour que l'API fonctionne pour un utilisateur à Paris, à Montréal ou à Tokyo, changements d'heure compris. Elles s'appliquent avec la migration et les modifications de `app/schemas/` et `app/crud/` décrites plus haut.
 
 L'API manipule **deux sortes de dates**, qui ne se traitent pas de la même façon :
 
@@ -219,10 +223,10 @@ Toutes les valeurs propres à une machine sont dans `.env`, à la racine du proj
 
 | Variable | Lue par | Rôle |
 |---|---|---|
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docker-compose.yml` (création de la base au premier démarrage) et `db/database.py` | Identifiants de la base |
-| `POSTGRES_HOST`, `POSTGRES_PORT` | `db/database.py`, et `docker-compose.yml` pour le port publié | Où joindre la base depuis la machine (`localhost`, `5433`). Dans le conteneur `api`, `docker-compose.yml` les remplace par `db` et `5432`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docker-compose.yml` (création de la base au premier démarrage) et `app/db/database.py` | Identifiants de la base |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | `app/db/database.py`, et `docker-compose.yml` pour le port publié | Où joindre la base depuis la machine (`localhost`, `5433`). Dans le conteneur `api`, `docker-compose.yml` les remplace par `db` et `5432`. |
 
-- `load_dotenv()` (dans `database.py`) cherche le `.env` en remontant les dossiers depuis `backend/db/`.
+- `load_dotenv()` (dans `database.py`) cherche le `.env` en remontant les dossiers depuis `backend/app/db/`.
 - Alembic n'a pas sa propre adresse : `env.py` reprend `DATABASE_URL` avec `config.set_main_option("sqlalchemy.url", DATABASE_URL)`.
 - Le mot de passe est généré avec `openssl rand -hex 24` : uniquement des chiffres et des lettres a-f, pour ne pas casser l'adresse de connexion ni la configuration d'Alembic.
 - Les variables du `.env` ne servent à Docker qu'au **premier démarrage** du conteneur. Changer le mot de passe ensuite demande de le changer aussi dans la base.
@@ -278,7 +282,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head
-uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
+uvicorn app.main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 ```
 
 ### Lancer les tests
@@ -305,7 +309,7 @@ L'avertissement `StarletteDeprecationWarning` sur httpx est attendu : il vient d
 
 ## 11. Bonnes pratiques appliquées
 
-- **Une responsabilité par fichier** : routes (`main.py`), accès aux données (`crud/`), structure des tables (`models/`), validation (`schemas/`), connexion (`db/`).
+- **Une responsabilité par fichier** : routes (`app/main.py`), accès aux données (`app/crud/`), structure des tables (`app/models/`), validation (`app/schemas/`), connexion (`app/db/`).
 - **Validation à l'entrée** : tout ce qui arrive du front passe par un schéma Pydantic avant d'atteindre la base.
 - **Aucun secret dans le code ni dans Git** : `.env` ignoré, `.env.example` publié.
 - **Environnement reproductible** : versions figées dans `requirements.txt`, base lancée par `docker-compose.yml`.
@@ -320,9 +324,9 @@ Validées avec le mentor le 2026-11-19. L'étape où chacune est faite figure da
 - ✅ **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
 - ✅ **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
 - ✅ **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
-- **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
+- ✅ **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
 - **`app/core/config.py` : configuration typée avec pydantic-settings**, étape 4.3. Une classe `Settings` déclare chaque variable avec son type : s'il en manque une, l'API refuse de démarrer avec un message qui la nomme, au lieu de planter plus tard sur une adresse de base contenant `None`. L'adresse est construite avec `sqlalchemy.engine.URL.create()`, qui protège les caractères spéciaux du mot de passe. Aujourd'hui, la f-string casse si le mot de passe contient `@` ou `/` : c'est pour ça qu'il a été généré en hexadécimal. Elle est définie une seule fois et réutilisée par Alembic.
-- **Routes dans `app/api/taches.py`, avec un `APIRouter`**, étape 4.4. `main.py` ne fait plus qu'assembler : création de l'application, CORS, inclusion des routeurs. Il reste le point de départ, court et lisible. Chaque ressource a son fichier de routes : la future table `projet` aura le sien sans allonger `main.py`.
+- **Routes dans `app/api/taches.py`, avec un `APIRouter`**, étape 4.4. `app/main.py` ne fait plus qu'assembler : création de l'application, CORS, inclusion des routeurs. Il reste le point de départ, court et lisible. Chaque ressource a son fichier de routes : la future table `projet` aura le sien sans allonger `app/main.py`.
 - **Types de retour sur toutes les fonctions** (par exemple `-> Tache | None` dans `crud`), étape 4.5. Le type documente ce que renvoie la fonction, et VS Code signale l'utilisation d'un résultat qui peut valoir `None` sans vérification. C'est exactement l'oubli qui ferait répondre `500` au lieu de `404`.
 - **Journaux avec `logging`, jamais `print`**, étape 4.5, au minimum dans les `except` de `crud`, avant le `rollback`. Un journal porte un niveau (`ERROR`, `INFO`…), une date et l'endroit d'où il vient. `logger.exception` enregistre aussi la trace complète de l'erreur, et tout se relit avec `docker compose logs api`. Un `print` n'a rien de tout ça et ne se filtre pas.
 - **Modèle réécrit en SQLAlchemy 2** (`DeclarativeBase`, `Mapped`, `mapped_column`), étape 4.6, dans la même migration que la conversion des dates et la description facultative (voir section 5).
@@ -361,9 +365,9 @@ Deux règles valent pour toutes les étapes :
 **Produit :** une API testée automatiquement, rangée dans `app/`, configurée par une classe typée, avec un contrat de données définitif (dates UTC, description facultative, réponses décrites par `response_model`).
 
 - [x] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`) : `requirements-dev.txt` (pytest, et httpx qu'exige le `TestClient` de FastAPI) ; `tests/conftest.py` (`get_db` remplacé par `app.dependency_overrides`, refus de s'exécuter si la base visée est `apitache`) ; tests des six routes actuelles (`200`, `201`, `404`, `422`). → commit « Tests : pytest sur une base de test dédiée »
-- [ ] **4.2** Regroupement dans `app/`, **en une seule fois** : `git mv`, imports, `alembic/env.py`, commande uvicorn du `Dockerfile`, documentation. Tests au vert avant et après. → commit « Structure : code de l'API regroupé dans app/ »
+- [x] **4.2** Regroupement dans `app/`, **en une seule fois** : `git mv`, imports, `alembic/env.py`, commande uvicorn du `Dockerfile`, documentation. Tests au vert avant et après. → commit « Structure : code de l'API regroupé dans app/ »
 - [ ] **4.3** `app/core/config.py` : classe `Settings` (pydantic-settings), refus de démarrer s'il manque une variable, adresse construite avec `URL.create()`, réutilisée par Alembic. → commit « Configuration : Settings et URL.create() »
-- [ ] **4.4** `app/api/taches.py` : routes dans un `APIRouter` ; `main.py` ne fait plus qu'assembler. → commit « Routes : APIRouter »
+- [ ] **4.4** `app/api/taches.py` : routes dans un `APIRouter` ; `app/main.py` ne fait plus qu'assembler. → commit « Routes : APIRouter »
 - [ ] **4.5** Types de retour sur toutes les fonctions ; `logging` dans les `except` de `crud`, avant le `rollback`. → commit « Qualité : types de retour et journaux »
 - [ ] **4.6** Contrat des données, **une seule migration Alembic** : modèle réécrit en SQLAlchemy 2 ; `dateCre` et `dateMaj` en `timestamp with time zone` (conversion explicite), écrites par `crud` en UTC et retirées des schémas d'entrée ; description facultative (`Mapped[str | None]`, `null` accepté, `""` refusé) ; autres colonnes en `NOT NULL` après vérification des lignes existantes ; tests. → commit « Contrat : dates UTC, description facultative, modèle SQLAlchemy 2 »
 - [ ] **4.7** `Etat` dans un seul fichier ; schéma de réponse et `response_model` sur les routes ; tests de la forme des réponses. → commit « Schémas : Etat unique, response_model » → envoi

@@ -1,9 +1,9 @@
 from fastapi import FastAPI, Depends
 from sqlalchemy.orm import Session
-from db.database import SessionLocal
-from schemas.tacheCreation import TacheCreation
-from schemas.tacheMiseAJour import TacheMiseAJour
-import crud.tache
+from app.db.database import SessionLocal
+from app.schemas.tacheCreation import TacheCreation
+from app.schemas.tacheMiseAJour import TacheMiseAJour
+from app import crud
 from fastapi import FastAPI, Depends, HTTPException
 
 

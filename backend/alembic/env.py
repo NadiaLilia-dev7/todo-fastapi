@@ -2,8 +2,8 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
-from models.tache import Tache
-from db.database import Base, DATABASE_URL
+from app.models.tache import Tache
+from app.db.database import Base, DATABASE_URL
 
 
 from alembic import context

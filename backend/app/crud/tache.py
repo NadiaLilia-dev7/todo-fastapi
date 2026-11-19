@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
-from models.tache import Tache
-from schemas.tacheCreation import TacheCreation
-from schemas.tacheMiseAJour import TacheMiseAJour
+from app.models.tache import Tache
+from app.schemas.tacheCreation import TacheCreation
+from app.schemas.tacheMiseAJour import TacheMiseAJour
 
 def createTache(nouvelle_tache: TacheCreation, db: Session):
     try:

@@ -27,4 +27,4 @@ USER api
 EXPOSE 8000
 
 # Au démarrage : les migrations, puis l'API
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
