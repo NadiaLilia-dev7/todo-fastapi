@@ -25,20 +25,22 @@ Une API REST qui permet de créer, lire, modifier et supprimer des tâches (CRUD
 
 ## 2. Ce qui tourne où
 
-Chaque programme est à l'écoute sur son propre port. Tous tournent sur la machine de développement (Ubuntu sous WSL). Le front React est en préparation (voir [FRONTEND.md](FRONTEND.md)).
+La base et l'API tournent dans Docker, sur la machine de développement (Ubuntu sous WSL), et `docker compose up -d` lance les deux. Le front React est en préparation (voir [FRONTEND.md](FRONTEND.md)).
 
 ```
 Navigateur
    │  ⏳ le front React (serveur Vite → port 5173)
-   │  le JavaScript du front appellera l'API ↓
-uvicorn  →  application FastAPI (main.py)       → port 8000
-   │  SQLAlchemy + psycopg2 ↓
-Docker : conteneur postgres-todo (PostgreSQL 17) → port 5433 de la machine
-                                                    (5432 à l'intérieur du conteneur)
+   │  le JavaScript du front appellera l'API sur http://localhost:8000 ↓
+Docker, réseau privé du projet
+├── conteneur api-todo (image todo-api : Python 3.12, FastAPI) → 127.0.0.1:8000 de la machine
+│      │  SQLAlchemy + psycopg2, adresse db:5432 ↓
+└── conteneur postgres-todo (PostgreSQL 17.12)                → 127.0.0.1:5433 de la machine
+                                                                 (5432 dans le réseau Docker)
 ```
 
-- La base tourne dans Docker (`docker-compose.yml`). Ses données sont gardées dans le volume `todo_data`.
-- L'API tourne directement avec `uvicorn --reload` pendant le développement : chaque modification du code est prise en compte immédiatement. ⏳ Elle sera aussi mise dans Docker, pour que `docker compose up` lance tout le projet.
+- **Ordre de démarrage** : l'API attend que la base soit « healthy » (vérification `pg_isready` toutes les 5 secondes), applique les migrations (`alembic upgrade head`), puis lance uvicorn. Si la base est déjà à jour, Alembic ne fait rien.
+- **Les données** sont dans le volume `todo_data` : un conteneur peut être supprimé et recréé sans perte.
+- ⏳ **Mode développement (étape 3.3)** : le code sera monté dans le conteneur et rechargé automatiquement. D'ici là, une modification du code demande `docker compose up -d --build`.
 
 ---
 
@@ -49,7 +51,7 @@ todo_fastapi/
 ├── .env                  secrets et réglages locaux (jamais dans Git)
 ├── .env.example          modèle du .env, sans mot de passe (dans Git)
 ├── .gitignore            ce que Git ignore : venv/, __pycache__/, .env
-├── docker-compose.yml    lance PostgreSQL dans Docker
+├── docker-compose.yml    lance la base (db) et l'API (api) dans Docker
 ├── docs/
 │   ├── ARCHITECTURE.md   ce document
 │   └── FRONTEND.md       le cahier des charges et la cartographie du front
@@ -212,7 +214,7 @@ Toutes les valeurs propres à une machine sont dans `.env`, à la racine du proj
 | Variable | Lue par | Rôle |
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docker-compose.yml` (création de la base au premier démarrage) et `db/database.py` | Identifiants de la base |
-| `POSTGRES_HOST`, `POSTGRES_PORT` | `db/database.py`, et `docker-compose.yml` pour le port | Où joindre la base |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | `db/database.py`, et `docker-compose.yml` pour le port publié | Où joindre la base depuis la machine (`localhost`, `5433`). Dans le conteneur `api`, `docker-compose.yml` les remplace par `db` et `5432`. |
 
 - `load_dotenv()` (dans `database.py`) cherche le `.env` en remontant les dossiers depuis `backend/db/`.
 - Alembic n'a pas sa propre adresse : `env.py` reprend `DATABASE_URL` avec `config.set_main_option("sqlalchemy.url", DATABASE_URL)`.
@@ -244,13 +246,26 @@ Une migration déjà appliquée ne se modifie plus : on en crée une nouvelle.
 
 ## 10. Lancer le projet
 
-```bash
-# 1. la base (depuis todo_fastapi/)
-cp .env.example .env          # puis remplir POSTGRES_PASSWORD
-docker compose up -d
-docker compose ps             # postgres-todo doit être « Up »
+### Avec Docker : la base et l'API en une commande
 
-# 2. l'API (depuis todo_fastapi/backend/)
+```bash
+# depuis todo_fastapi/
+cp .env.example .env          # puis remplir POSTGRES_PASSWORD
+docker compose up -d --build  # construit l'image de l'API, lance la base puis l'API
+docker compose ps             # db « (healthy) », api « Up »
+docker compose logs api       # migrations Alembic, puis « Uvicorn running »
+# puis ouvrir http://localhost:8000/docs
+```
+
+### Sans Docker pour l'API (venv)
+
+Utile pour déboguer l'API pas à pas dans VS Code. Le conteneur `api` occupe le port 8000 : on l'arrête d'abord.
+
+```bash
+# depuis todo_fastapi/
+docker compose stop api       # libère le port 8000 ; la base continue de tourner
+
+# depuis todo_fastapi/backend/
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -258,12 +273,12 @@ alembic upgrade head
 uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 ```
 
-### ⏳ L'API dans Docker : quatre réglages à prévoir
+### L'API dans Docker : quatre réglages
 
-1. **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` reçoit donc ses variables **une par une** dans sa rubrique `environment` : `POSTGRES_USER`, `POSTGRES_PASSWORD` et `POSTGRES_DB` reprises du `.env`, et `POSTGRES_HOST=db`, `POSTGRES_PORT=5432` écrits en dur pour le réseau Docker. On n'utilise pas `env_file`, qui transmettrait **tout** le `.env` au conteneur.
-2. **uvicorn écoute sur `0.0.0.0`** (`--host 0.0.0.0`). Dans un conteneur, un serveur qui n'écoute que sur `127.0.0.1` refuse les requêtes transmises par Docker, qui arrivent par la carte réseau du conteneur. Le port reste publié sur `127.0.0.1` de la machine dans `docker-compose.yml`.
-3. **En production, derrière nginx, `root_path="/api"`** (option `--root-path /api` d'uvicorn). nginx reçoit `/api/taches/`, retire le préfixe et transmet `/taches/` à `api:8000`. `root_path` indique à FastAPI son adresse publique, pour que la documentation `/api/docs` charge `/api/openapi.json`.
-4. **Les clients appellent les chemins exacts** (`/taches/` avec la barre oblique finale, `/taches/4` sans). Sinon FastAPI répond par une redirection construite avec l'adresse qu'il voit, `http://api:8000/…`, que le navigateur ne peut pas joindre.
+1. ✅ **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` reçoit donc ses variables **une par une** dans sa rubrique `environment` : `POSTGRES_USER`, `POSTGRES_PASSWORD` et `POSTGRES_DB` reprises du `.env`, et `POSTGRES_HOST=db`, `POSTGRES_PORT=5432` écrits en dur pour le réseau Docker. On n'utilise pas `env_file`, qui transmettrait **tout** le `.env` au conteneur.
+2. ✅ **uvicorn écoute sur `0.0.0.0`** (`--host 0.0.0.0`). Dans un conteneur, un serveur qui n'écoute que sur `127.0.0.1` refuse les requêtes transmises par Docker, qui arrivent par la carte réseau du conteneur. Le port reste publié sur `127.0.0.1` de la machine dans `docker-compose.yml`.
+3. ⏳ (étape 6) **En production, derrière nginx, `root_path="/api"`** (option `--root-path /api` d'uvicorn). nginx reçoit `/api/taches/`, retire le préfixe et transmet `/taches/` à `api:8000`. `root_path` indique à FastAPI son adresse publique, pour que la documentation `/api/docs` charge `/api/openapi.json`.
+4. ⏳ (étapes 5 et 6) **Les clients appellent les chemins exacts** (`/taches/` avec la barre oblique finale, `/taches/4` sans). Sinon FastAPI répond par une redirection construite avec l'adresse qu'il voit, `http://api:8000/…`, que le navigateur ne peut pas joindre.
 
 ---
 
@@ -280,9 +295,9 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 
 Validées avec le mentor le 2026-11-19. L'étape où chacune est faite figure dans la feuille de route (section 12).
 
-- **Images Docker en version exacte** (`python:3.12.16-slim-trixie`, `postgres:17.12-trixie`), étape 3. Avec `postgres:17` tout court, un `docker compose pull` peut changer de version sans prévenir. La version exacte rend l'installation reproductible. `17.12` est la version qui tourne déjà : les données ne sont pas touchées.
-- **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
-- **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
+- ✅ **Images Docker en version exacte** (`python:3.12.16-slim-trixie`, `postgres:17.12-trixie`), étape 3. Avec `postgres:17` tout court, un `docker compose pull` peut changer de version sans prévenir. La version exacte rend l'installation reproductible. `17.12` est la version qui tourne déjà : les données ne sont pas touchées.
+- ✅ **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
+- ✅ **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
 - **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
 - **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
 - **`app/core/config.py` : configuration typée avec pydantic-settings**, étape 4.3. Une classe `Settings` déclare chaque variable avec son type : s'il en manque une, l'API refuse de démarrer avec un message qui la nomme, au lieu de planter plus tard sur une adresse de base contenant `None`. L'adresse est construite avec `sqlalchemy.engine.URL.create()`, qui protège les caractères spéciaux du mot de passe. Aujourd'hui, la f-string casse si le mot de passe contient `@` ou `/` : c'est pour ça qu'il a été généré en hexadécimal. Elle est définie une seule fois et réutilisée par Alembic.
@@ -315,7 +330,7 @@ Deux règles valent pour toutes les étapes :
 **Produit :** `docker compose up` lance la base et l'API ; l'API conteneurisée lit les tâches existantes et répond sur `http://localhost:8000/docs`.
 
 - [x] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
-- [ ] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
+- [x] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
 - [ ] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
 - [ ] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
 
