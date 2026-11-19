@@ -10,8 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models.tache import Tache
-from app.schemas.tacheCreation import TacheCreation
-from app.schemas.tacheMiseAJour import TacheMiseAJour
+from app.schemas.tache import TacheCreation, TacheMiseAJour
 
 logger = logging.getLogger(__name__)
 

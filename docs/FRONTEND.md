@@ -219,7 +219,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 ### 4.5 `services/api.js` et `services/erreurs.js`
 
-**Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, date_echeance, date_creation, date_maj }`. `date_echeance` est une date de calendrier (`"2026-11-20"`) ; `date_creation` et `date_maj` sont des horodatages UTC au format ISO 8601, avec leur décalage (`"2026-11-16T00:00:00+00:00"`, ou `Z` à la place de `+00:00`). Les noms sont en snake_case, comme en base et dans le code Python : le front lit `tache.date_echeance`.
+**Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, date_echeance, date_creation, date_maj }`. `date_echeance` est une date de calendrier (`"2026-11-20"`) ; `date_creation` et `date_maj` sont des horodatages UTC au format ISO 8601, avec leur décalage (`"2026-11-16T00:00:00Z"` ; `Z` est l'écriture courte de `+00:00`). Les noms sont en snake_case, comme en base et dans le code Python : le front lit `tache.date_echeance`.
 
 **Ce que le front envoie.** Uniquement `titre`, `description`, `etat` et `date_echeance` (`POST`, `PUT`) ; pour `PATCH`, seulement les champs modifiés (`{"etat": "terminee"}` pour cocher, `{"etat": "a_faire"}` pour décocher). Jamais `id`, `date_creation` ni `date_maj`. Jamais `null` pour `titre`, `etat` ou `date_echeance` (l'API répond `422`) ; une description vide est envoyée comme `null`, jamais comme `""`.
 

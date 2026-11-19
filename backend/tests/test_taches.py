@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from app.db import database
 
 TACHE = {"titre": "Courses", "description": "Acheter du pain", "etat": "a_faire", "date_echeance": "2026-11-20"}
+# Les champs exacts d'une tâche dans le JSON de l'API : ni plus, ni moins
+CHAMPS_TACHE = {"id", "titre", "description", "etat", "date_echeance", "date_creation", "date_maj"}
 
 
 def creer(client: TestClient, **changements: Any) -> dict[str, Any]:
@@ -138,3 +140,33 @@ def test_la_base_refuse_une_valeur_interdite(client: TestClient, colonne: str, v
             "INSERT INTO tache (titre, etat, date_echeance, date_creation, date_maj) "
             f"VALUES ({valeurs['titre']}, {valeurs['etat']}, '2026-11-20', now(), now())"
         ))
+
+
+def test_chaque_route_renvoie_exactement_les_champs_d_une_tache(client: TestClient) -> None:
+    tache = creer(client)
+    reponses = [
+        tache,
+        client.get(f"/taches/{tache['id']}").json(),
+        client.put(f"/taches/{tache['id']}", json=TACHE).json(),
+        *client.get("/taches/").json(),
+        client.delete(f"/taches/{tache['id']}").json(),
+    ]
+    for reponse in reponses:
+        assert set(reponse) == CHAMPS_TACHE
+
+
+def test_le_contrat_openapi_decrit_chaque_reponse(client: TestClient) -> None:
+    contrat = client.get("/openapi.json").json()
+    chemins = contrat["paths"]
+    schema = "#/components/schemas/TacheLecture"
+
+    def schema_reponse(chemin: str, methode: str, code: str) -> dict[str, Any]:
+        return chemins[chemin][methode]["responses"][code]["content"]["application/json"]["schema"]
+
+    assert schema_reponse("/taches/", "get", "200")["items"]["$ref"] == schema
+    for chemin, methode, code in [("/taches/", "post", "201"), ("/taches/{tache_id}", "get", "200"),
+                                  ("/taches/{tache_id}", "put", "200"), ("/taches/{tache_id}", "delete", "200")]:
+        assert schema_reponse(chemin, methode, code)["$ref"] == schema
+    for methode in ("get", "put", "delete"):
+        assert "404" in chemins["/taches/{tache_id}"][methode]["responses"]
+    assert set(contrat["components"]["schemas"]["TacheLecture"]["properties"]) == CHAMPS_TACHE
