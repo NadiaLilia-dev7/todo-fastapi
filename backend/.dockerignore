@@ -1,0 +1,12 @@
+# Environnement Python de ma machine : l'image installe le sien
+venv/
+
+# Fichiers que Python génère tout seul
+**/__pycache__/
+**/*.pyc
+
+# Secrets : jamais dans une image
+**/.env
+
+# Cache des tests (étape 4)
+.pytest_cache/

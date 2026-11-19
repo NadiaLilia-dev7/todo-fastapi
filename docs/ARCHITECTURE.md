@@ -57,6 +57,8 @@ todo_fastapi/
 └── backend/              ← uvicorn et alembic se lancent depuis ce dossier
     ├── venv/             bibliothèques Python du projet (jamais dans Git)
     ├── requirements.txt  liste des bibliothèques et de leurs versions
+    ├── Dockerfile        recette de l'image de l'API (Python 3.12.16, utilisateur api, migrations puis uvicorn)
+    ├── .dockerignore     ce qui n'entre jamais dans l'image : venv/, __pycache__/, .env
     ├── main.py           les routes de l'API + get_db
     ├── db/database.py    la connexion : DATABASE_URL, engine, SessionLocal, Base
     ├── models/tache.py   la table tache (modèle SQLAlchemy)
@@ -312,7 +314,7 @@ Deux règles valent pour toutes les étapes :
 
 **Produit :** `docker compose up` lance la base et l'API ; l'API conteneurisée lit les tâches existantes et répond sur `http://localhost:8000/docs`.
 
-- [ ] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
+- [x] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
 - [ ] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
 - [ ] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
 - [ ] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
