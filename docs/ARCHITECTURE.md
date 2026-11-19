@@ -112,6 +112,8 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | `Tache` | classe (modèle SQLAlchemy) | `crud/tache.py`, `alembic/env.py` | Représente une ligne de la table `tache`. SQLAlchemy ne sait enregistrer que des objets de ce type. L'import dans `env.py` est indispensable : sans lui, Alembic ne voit pas la table. |
 | `dateCre`, `dateMaj` | colonnes de `Tache` | `crud/tache.py` | ⏳ Passeront de `Date` à `DateTime(timezone=True)` (`timestamp with time zone` dans PostgreSQL) : ce sont des instants, enregistrés en UTC. `dateEch` reste une `Date`. Voir section 7. |
 
+⏳ **Réécriture en SQLAlchemy 2 (étape 4.6).** Le modèle passera au style SQLAlchemy 2 (`DeclarativeBase`, `Mapped`, `mapped_column`). Avec ce style, l'acceptation de `NULL` découle du type : `Mapped[str]` donne une colonne `NOT NULL`, `Mapped[str | None]` une colonne qui accepte `NULL`. Seule `description` sera `Mapped[str | None]`. Les autres colonnes passeront en `NOT NULL`, après vérification qu'aucune ligne existante n'a de valeur vide. Aujourd'hui, toutes les colonnes acceptent `NULL` : une tâche sans titre peut être enregistrée.
+
 ### `schemas/`
 
 | Nom | Défini dans | Utilisé dans | Pourquoi il existe |
@@ -122,7 +124,7 @@ La documentation interactive est générée par FastAPI sur `http://127.0.0.1:80
 | schéma de réponse | à créer | `response_model` des routes | ⏳ Décrit exactement le JSON renvoyé : `id`, `titre`, `description`, `etat`, `dateEch` (date), `dateCre` et `dateMaj` (horodatages UTC). |
 | schéma de modification partielle | à créer | route PATCH | ⏳ Les mêmes champs que `TacheMiseAJour`, tous facultatifs mais jamais nuls (sauf `description`) ; `crud` ne modifie que ceux qui ont été envoyés. Voir les deux pièges ci-dessous. |
 
-⏳ **Description facultative (décidé par Nadia).** Dans les trois schémas d'entrée, `description: str | None = Field(default=None, min_length=1)` : `null` est accepté, la chaîne vide `""` est refusée (`422`). Une tâche sans description est donc toujours enregistrée `NULL`, jamais `""`, et aucun filtre n'a à tester les deux. Le front envoie `null` quand le champ est vide. La colonne accepte déjà `NULL` (migration `658d76614555`) : aucune migration n'est nécessaire.
+⏳ **Description facultative (décidé par Nadia).** Dans les trois schémas d'entrée, `description: str | None = Field(default=None, min_length=1)` : `null` est accepté, la chaîne vide `""` est refusée (`422`). Une tâche sans description est donc toujours enregistrée `NULL`, jamais `""`, et aucun filtre n'a à tester les deux. Le front envoie `null` quand le champ est vide. Dans le modèle, `description: Mapped[str | None]` : la colonne reste nullable, et cela se règle **dans la même migration** que la réécriture du modèle et la conversion des dates (étape 4.6). Avec deux migrations séparées, l'une imposerait `NOT NULL` à la description et l'autre le retirerait.
 
 **⏳ Deux pièges du schéma de modification partielle** (vérifiés avec Pydantic 2.14.3 et Python 3.12.3) :
 
@@ -232,7 +234,7 @@ alembic current                                                  # affiche la mi
 | Migration | Contenu |
 |---|---|
 | `658d76614555_creation_table_tache` | Crée la table `tache` (7 colonnes) et l'index `ix_tache_id` |
-| ⏳ à créer | `dateCre` et `dateMaj` : `date` → `timestamp with time zone`. Le fichier généré doit être relu et complété : dans `op.alter_column`, l'option `postgresql_using='"dateCre"::timestamp AT TIME ZONE \'UTC\''` convertit les lignes existantes en minuit UTC du jour enregistré ; `downgrade` fait l'inverse avec `("dateCre" AT TIME ZONE 'UTC')::date`. Même chose pour `dateMaj`. Sans conversion explicite, PostgreSQL utiliserait le fuseau réglé sur le serveur, qui dépend de la machine. |
+| ⏳ à créer (étape 4.6), **une seule migration** | Accompagne la réécriture du modèle en SQLAlchemy 2. **1.** `dateCre` et `dateMaj` : `date` → `timestamp with time zone`. Le fichier généré doit être relu et complété : dans `op.alter_column`, l'option `postgresql_using='"dateCre"::timestamp AT TIME ZONE \'UTC\''` convertit les lignes existantes en minuit UTC du jour enregistré ; `downgrade` fait l'inverse avec `("dateCre" AT TIME ZONE 'UTC')::date`. Même chose pour `dateMaj`. Sans conversion explicite, PostgreSQL utiliserait le fuseau réglé sur le serveur, qui dépend de la machine. **2.** `titre`, `etat`, `dateEch`, `dateCre`, `dateMaj` passent en `NOT NULL`, après vérification qu'aucune ligne existante n'a de valeur vide (sinon la migration échoue). **3.** `description` reste nullable (description facultative). |
 
 Une migration déjà appliquée ne se modifie plus : on en crée une nouvelle.
 
@@ -256,7 +258,7 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 
 ### ⏳ L'API dans Docker : quatre réglages à prévoir
 
-1. **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` les surchargera donc dans sa rubrique `environment` (`POSTGRES_HOST=db`, `POSTGRES_PORT=5432`), qui l'emporte sur le `.env`.
+1. **L'adresse de la base change.** Depuis la machine, la base est sur `localhost:5433` (le port publié). Depuis le conteneur `api`, `localhost` désigne le conteneur `api` lui-même : la base y est joignable par son nom de service et son port **interne**, `db:5432`. Aujourd'hui, `POSTGRES_PORT=5433` sert à la fois au port publié et à l'adresse de connexion. Le service `api` reçoit donc ses variables **une par une** dans sa rubrique `environment` : `POSTGRES_USER`, `POSTGRES_PASSWORD` et `POSTGRES_DB` reprises du `.env`, et `POSTGRES_HOST=db`, `POSTGRES_PORT=5432` écrits en dur pour le réseau Docker. On n'utilise pas `env_file`, qui transmettrait **tout** le `.env` au conteneur.
 2. **uvicorn écoute sur `0.0.0.0`** (`--host 0.0.0.0`). Dans un conteneur, un serveur qui n'écoute que sur `127.0.0.1` refuse les requêtes transmises par Docker, qui arrivent par la carte réseau du conteneur. Le port reste publié sur `127.0.0.1` de la machine dans `docker-compose.yml`.
 3. **En production, derrière nginx, `root_path="/api"`** (option `--root-path /api` d'uvicorn). nginx reçoit `/api/taches/`, retire le préfixe et transmet `/taches/` à `api:8000`. `root_path` indique à FastAPI son adresse publique, pour que la documentation `/api/docs` charge `/api/openapi.json`.
 4. **Les clients appellent les chemins exacts** (`/taches/` avec la barre oblique finale, `/taches/4` sans). Sinon FastAPI répond par une redirection construite avec l'adresse qu'il voit, `http://api:8000/…`, que le navigateur ne peut pas joindre.
@@ -272,48 +274,96 @@ uvicorn main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 - **Structure de la base versionnée** avec Alembic.
 - **Sessions toujours fermées** (`get_db` avec `finally`) et **transactions annulées en cas d'erreur** (`rollback` puis `raise`, pour ne jamais masquer une erreur).
 
+### ⏳ Prévues, avec leur raison
+
+Validées avec le mentor le 2026-11-19. L'étape où chacune est faite figure dans la feuille de route (section 12).
+
+- **Images Docker en version exacte** (`python:3.12.16-slim-trixie`, `postgres:17.12-trixie`), étape 3. Avec `postgres:17` tout court, un `docker compose pull` peut changer de version sans prévenir. La version exacte rend l'installation reproductible. `17.12` est la version qui tourne déjà : les données ne sont pas touchées.
+- **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
+- **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
+- **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
+- **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
+- **`app/core/config.py` : configuration typée avec pydantic-settings**, étape 4.3. Une classe `Settings` déclare chaque variable avec son type : s'il en manque une, l'API refuse de démarrer avec un message qui la nomme, au lieu de planter plus tard sur une adresse de base contenant `None`. L'adresse est construite avec `sqlalchemy.engine.URL.create()`, qui protège les caractères spéciaux du mot de passe. Aujourd'hui, la f-string casse si le mot de passe contient `@` ou `/` : c'est pour ça qu'il a été généré en hexadécimal. Elle est définie une seule fois et réutilisée par Alembic.
+- **Routes dans `app/api/taches.py`, avec un `APIRouter`**, étape 4.4. `main.py` ne fait plus qu'assembler : création de l'application, CORS, inclusion des routeurs. Il reste le point de départ, court et lisible. Chaque ressource a son fichier de routes : la future table `projet` aura le sien sans allonger `main.py`.
+- **Types de retour sur toutes les fonctions** (par exemple `-> Tache | None` dans `crud`), étape 4.5. Le type documente ce que renvoie la fonction, et VS Code signale l'utilisation d'un résultat qui peut valoir `None` sans vérification. C'est exactement l'oubli qui ferait répondre `500` au lieu de `404`.
+- **Journaux avec `logging`, jamais `print`**, étape 4.5, au minimum dans les `except` de `crud`, avant le `rollback`. Un journal porte un niveau (`ERROR`, `INFO`…), une date et l'endroit d'où il vient. `logger.exception` enregistre aussi la trace complète de l'erreur, et tout se relit avec `docker compose logs api`. Un `print` n'a rien de tout ça et ne se filtre pas.
+- **Modèle réécrit en SQLAlchemy 2** (`DeclarativeBase`, `Mapped`, `mapped_column`), étape 4.6, dans la même migration que la conversion des dates et la description facultative (voir section 5).
+- **Pas de couche `services/` au-dessus de `crud`** (décision). La todo n'a pas de règles métier : ce seraient des fonctions qui ne font que transmettre l'appel à `crud`. Cette couche se justifiera quand il y aura des règles métier, comme un panier ou un stock.
+
 ---
 
 ## 12. Feuille de route
 
-- [x] Routes FastAPI et schémas Pydantic
-- [x] Modèle SQLAlchemy et migration Alembic
-- [x] PostgreSQL dans Docker, configuration par `.env`
-- [x] POST `/taches/` branché sur `crud`, répond `201` (créé)
-- [x] PUT `/taches/{tache_id}` branché sur `crud`, répond `200`
-- [x] GET `/taches/` branché sur `crud`, liste triée par `id`
-- [x] GET `/taches/{tache_id}` branché sur `crud`, `404` si la tâche n'existe pas
-- [x] PUT : `404` si la tâche n'existe pas
-- [x] DELETE branché sur `crud`, avec `404`
-- [x] Cahier des charges du front validé ([FRONTEND.md](FRONTEND.md)) ; décision : description facultative (2026-11-18)
-- [x] Ce document mis à jour : l'ancien front (HTML/JS) n'y est plus décrit
+C'est la feuille de route **complète** du projet, front compris. [FRONTEND.md](FRONTEND.md) y renvoie : elle n'est écrite qu'ici, pour qu'une case ne soit jamais cochée dans un document et oubliée dans l'autre.
 
-### Étape 2 — Git et GitHub
+Deux règles valent pour toutes les étapes :
 
-- [x] Historique réécrit : ancien front retiré de tous les commits, auteur des commits corrigé (adresse « noreply » GitHub)
-- [x] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
+- **chaque sous-étape se termine par un commit**, qui contient aussi la mise à jour de la documentation concernée ;
+- **chaque étape se termine par un envoi sur GitHub** (`git push`).
+
+### Fait
+
+- [x] Routes FastAPI et schémas Pydantic ; modèle SQLAlchemy et migration Alembic ; PostgreSQL dans Docker, configuration par `.env`
+- [x] CRUD complet branché sur `crud` : POST (`201`), GET liste triée par `id`, GET par `id`, PUT et DELETE (`404` si la tâche n'existe pas)
+- [x] **Étape 1** : cahier des charges du front validé ([FRONTEND.md](FRONTEND.md)), avec les décisions « tâche décochée → A faire » et « description facultative » ; l'ancien front n'est plus décrit dans ce document
+- [x] **Étape 2** : historique réécrit (ancien front retiré de tous les commits, auteur corrigé avec l'adresse « noreply » GitHub) ; dépôt privé sur GitHub et premier envoi
 
 ### Étape 3 — L'API dans Docker
 
-- [ ] `docker compose up` lance la base et l'API (`db:5432`, `0.0.0.0`, `alembic upgrade head` au démarrage ; `root_path` en production)
+**Produit :** `docker compose up` lance la base et l'API ; l'API conteneurisée lit les tâches existantes et répond sur `http://localhost:8000/docs`.
+
+- [ ] **3.1** `backend/.dockerignore` et `backend/Dockerfile` : image `python:3.12.16-slim-trixie`, utilisateur sans droits d'administration, `requirements.txt` installé avant le code, démarrage par `alembic upgrade head` puis uvicorn sur `0.0.0.0`. Image construite et vérifiée seule. → commit « Docker : image de l'API »
+- [ ] **3.2** `docker-compose.yml` : `postgres:17.12-trixie` avec `healthcheck` (`pg_isready`) ; service `api` (variables `POSTGRES_*` une par une, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, démarrage après la base en bonne santé, port `127.0.0.1:8000`). → commit « Docker Compose : service api, base vérifiée au démarrage »
+- [ ] **3.3** `docker-compose.override.yml` : mode développement (code de `backend/` monté dans le conteneur, `--reload`). → commit « Docker Compose : mode développement »
+- [ ] **3.4** Vérification complète : données existantes lues par l'API, migration appliquée au démarrage, rechargement automatique. → envoi
 
 ### Étape 4 — Le contrat de l'API, avant le front
 
-- [ ] Tests automatiques (pytest + TestClient) sur une **base de test dédiée** : `get_db` remplacé par `app.dependency_overrides`, jamais exécutés sur la base `apitache`
-- [ ] `dateCre` et `dateMaj` retirés des schémas d'entrée, écrits par `crud` en UTC — avec leurs tests
-- [ ] Migration : `dateCre` et `dateMaj` en `timestamp with time zone`, conversion explicite des lignes existantes — avec ses tests
-- [ ] Description facultative dans les schémas : `null` accepté, chaîne vide refusée — avec ses tests
-- [ ] Regrouper `Etat` dans un seul fichier (il est défini deux fois)
-- [ ] `response_model` sur les routes, pour contrôler exactement ce que l'API renvoie
+**Produit :** une API testée automatiquement, rangée dans `app/`, configurée par une classe typée, avec un contrat de données définitif (dates UTC, description facultative, réponses décrites par `response_model`).
 
-### Étape 5 — Au moment où le front en a besoin (chaque route avec ses tests)
+- [ ] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`) : `requirements-dev.txt` (pytest, et httpx qu'exige le `TestClient` de FastAPI) ; `tests/conftest.py` (`get_db` remplacé par `app.dependency_overrides`, refus de s'exécuter si la base visée est `apitache`) ; tests des six routes actuelles (`200`, `201`, `404`, `422`). → commit « Tests : pytest sur une base de test dédiée »
+- [ ] **4.2** Regroupement dans `app/`, **en une seule fois** : `git mv`, imports, `alembic/env.py`, commande uvicorn du `Dockerfile`, documentation. Tests au vert avant et après. → commit « Structure : code de l'API regroupé dans app/ »
+- [ ] **4.3** `app/core/config.py` : classe `Settings` (pydantic-settings), refus de démarrer s'il manque une variable, adresse construite avec `URL.create()`, réutilisée par Alembic. → commit « Configuration : Settings et URL.create() »
+- [ ] **4.4** `app/api/taches.py` : routes dans un `APIRouter` ; `main.py` ne fait plus qu'assembler. → commit « Routes : APIRouter »
+- [ ] **4.5** Types de retour sur toutes les fonctions ; `logging` dans les `except` de `crud`, avant le `rollback`. → commit « Qualité : types de retour et journaux »
+- [ ] **4.6** Contrat des données, **une seule migration Alembic** : modèle réécrit en SQLAlchemy 2 ; `dateCre` et `dateMaj` en `timestamp with time zone` (conversion explicite), écrites par `crud` en UTC et retirées des schémas d'entrée ; description facultative (`Mapped[str | None]`, `null` accepté, `""` refusé) ; autres colonnes en `NOT NULL` après vérification des lignes existantes ; tests. → commit « Contrat : dates UTC, description facultative, modèle SQLAlchemy 2 »
+- [ ] **4.7** `Etat` dans un seul fichier ; schéma de réponse et `response_model` sur les routes ; tests de la forme des réponses. → commit « Schémas : Etat unique, response_model » → envoi
 
-- [ ] Brancher le front sur l'API (CORS, origines lues dans le `.env`)
-- [ ] Filtres `terminee`, `dateEchMin`, `dateEchMax` sur `GET /taches/`, tri par `dateEch` puis `id`
-- [ ] `GET /taches/compteurs?dateRef=…`, déclarée avant `/taches/{tache_id}`
-- [ ] `PATCH /taches/{tache_id}` (modification partielle : champs absents ignorés, `null` refusé sauf pour `description`, `.value` pour `etat`)
+### Étape 5 — Le front React
 
-### Étapes 6 et 7
+**Avant de commencer :** nom, logo et police de l'application choisis.
 
-- [ ] Toute l'application (base, API, front) lancée par `docker compose up`
-- [ ] README
+**Produit :** l'application complète en développement : accueil, page Tâches avec ses quatre vues et leurs compteurs, ajout, modification, case à cocher, suppression, thèmes jour et nuit, responsive et accessible. Les routes de l'API arrivent au moment où le front en a besoin, chacune avec ses tests.
+
+- [ ] **5.1** Projet Vite et React Router, versions fixées, ESLint sans erreur, modèle de départ nettoyé ; `.env`, `.env.example`, `.env.production`. → commit « Front : projet Vite et React Router »
+- [ ] **5.2** Charte : `theme.css` (deux thèmes), `global.css`, script de thème dans `index.html`, `useTheme`, `BoutonTheme`. → commit « Front : charte graphique et thèmes jour/nuit »
+- [ ] **5.3** Fondations : `utils/dates.js`, `constants/` (états, vues), `services/api.js` et `services/erreurs.js`. → commit « Front : dates, constantes et accès à l'API »
+- [ ] **5.4** Navbar, Hero, page d'accueil, routes, page introuvable, titre de l'onglet. → commit « Front : accueil, navigation et routes »
+- [ ] **5.5** API : CORS (origines lues par `Settings`), filtres (`terminee`, `dateEchMin`, `dateEchMax`, tri par `dateEch` puis `id`), `GET /taches/compteurs` déclarée avant `/taches/{tache_id}`, avec leurs tests. Front : `useTaches`, page Tâches, `Sidebar` avec compteurs, `ListeTaches`, `LigneTache` (chargement, liste vide, erreurs). → commits « API : CORS, filtres et compteurs » puis « Front : page Tâches et vues »
+- [ ] **5.6** API : `PATCH /taches/{tache_id}` (champs non nuls, `exclude_unset`, `.value` pour `etat`), avec ses tests. Front : case à cocher avec mise à jour optimiste. → commits « API : modification partielle (PATCH) » puis « Front : case à cocher »
+- [ ] **5.7** `Dialogue`, `FormulaireTache` (ajout, modification, validation, `422` traduits, dates de création et de modification à l'heure locale), suppression avec confirmation. → commit « Front : formulaire et suppression »
+- [ ] **5.8** Panneau des vues sur téléphone ; contrôle d'accessibilité (clavier, Lighthouse, dans les deux thèmes). → commit « Front : responsive et accessibilité » → envoi
+
+### Étape 6 — Le front dans Docker
+
+**Produit :** une seule commande lance toute l'application, en développement comme en production.
+
+- [ ] **6.1** `frontend/.dockerignore` (exclut `.env` et `*.local`, mais pas `.env.production`) ; `frontend/Dockerfile` en deux cibles : dev (Vite sur `0.0.0.0`, `--strictPort`) et prod (`npm run build`, puis nginx en version fixée) ; `nginx.conf` (fichiers compilés, toute URL inconnue vers `index.html`, `/api/` relayé vers `api:8000` sans le préfixe). → commit « Docker : image du front et nginx »
+- [ ] **6.2** Compose : front de développement dans l'override (code monté, volume dédié à `node_modules`) ; `docker-compose.prod.yml` (nginx, uvicorn sans `--reload` avec `--root-path /api`, ports de l'API et de la base non publiés) ; `healthcheck` de l'API. → commit « Docker Compose : application complète, développement et production »
+- [ ] **6.3** Vérification : une commande lance tout, en dev et en prod ; rechargement de `/taches/en-retard` ; documentation sur `/api/docs`. → envoi
+
+### Étape 7 — Tests du front, README, publication
+
+**Produit :** un dépôt prêt à être montré : front testé, README, installation vérifiée depuis zéro.
+
+- [ ] **7.1** Tests du front : outil proposé et validé avant installation (Vitest et Testing Library) ; dates (UTC, passage à l'heure d'hiver), traduction des `422`, annulation des requêtes, composants principaux. → commit « Tests : front »
+- [ ] **7.2** README : présentation, captures d'écran, pile technique, schéma d'assemblage, démarrage en une commande, tests, liens vers ces documents. → commit « Docs : README »
+- [ ] **7.3** Vérification finale : clone neuf et `docker compose up` sur une machine propre, recherche de secrets dans tout l'historique, audit Lighthouse ; dépôt rendu public quand Nadia le décide. → envoi
+
+### Plus tard
+
+- [ ] Table `projet` liée à `tache` (clé étrangère), et une vue par projet dans le front
+- [ ] « Annuler » juste après avoir coché une tâche
+- [ ] Regroupement par jour dans la vue Prochainement
+- [ ] En-têtes de sécurité dans nginx, dont la politique de sécurité du contenu (CSP)
+- [ ] Intégration continue (GitHub Actions) : les tests lancés automatiquement à chaque envoi — outil à proposer et à valider

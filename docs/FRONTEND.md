@@ -114,7 +114,7 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **ESLint** (fourni avec le modèle Vite) | Signale les variables inutilisées, les imports manquants et les oublis dans les dépendances de `useEffect`, avant même d'ouvrir le navigateur. | Ces erreurs ne se voient qu'à l'exécution, parfois longtemps après. |
 | **En production, nginx sert le front et relaie `/api` vers l'API** | Le navigateur ne connaît qu'une seule adresse : pas de CORS en production, l'API n'a pas besoin d'être exposée directement, et le même build fonctionne quel que soit le serveur. | Il faudrait publier le port de l'API et figer son adresse dans le build. |
 | **Pas de TypeScript, de bibliothèque CSS ni de gestionnaire d'état** | Choix de pile : React et JavaScript. À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
-| **Description facultative** (décision de Nadia) | Obliger à écrire une description pour « Acheter du pain » freine la saisie. Le front envoie `null` quand le champ est vide ; l'API accepte `null` mais refuse la chaîne vide `""`, pour qu'une tâche sans description soit toujours enregistrée de la même façon (`NULL`). La colonne accepte déjà `NULL` en base : aucune migration n'est nécessaire. | Le formulaire bloquerait tant que la description est vide ; ou bien la base mélangerait `""` et `NULL` pour dire la même chose, et chaque filtre devrait tester les deux. |
+| **Description facultative** (décision de Nadia) | Obliger à écrire une description pour « Acheter du pain » freine la saisie. Le front envoie `null` quand le champ est vide ; l'API accepte `null` mais refuse la chaîne vide `""`, pour qu'une tâche sans description soit toujours enregistrée de la même façon (`NULL`). En base, la colonne reste nullable (`Mapped[str | None]`), dans la migration qui réécrit le modèle et passe les autres colonnes en `NOT NULL` (ARCHITECTURE.md, étape 4.6). | Le formulaire bloquerait tant que la description est vide ; ou bien la base mélangerait `""` et `NULL` pour dire la même chose, et chaque filtre devrait tester les deux. |
 
 ---
 
@@ -225,7 +225,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 **Trois règles d'écriture des requêtes :**
 
-1. **Les chemins sont écrits exactement comme dans `main.py`** : `/taches/` avec la barre oblique finale pour la liste et l'ajout, `/taches/4` et `/taches/compteurs` sans. Sinon FastAPI répond par une redirection vers l'autre forme, et derrière nginx cette redirection pointe vers une adresse que le navigateur ne peut pas joindre (`http://api:8000/…`, voir section 9).
+1. **Les chemins sont écrits exactement comme les déclare l'API** (aujourd'hui dans `main.py`, à terme dans `app/api/taches.py`) : `/taches/` avec la barre oblique finale pour la liste et l'ajout, `/taches/4` et `/taches/compteurs` sans. Sinon FastAPI répond par une redirection vers l'autre forme, et derrière nginx cette redirection pointe vers une adresse que le navigateur ne peut pas joindre (`http://api:8000/…`, voir section 9).
 2. **Les paramètres d'URL sont construits avec `URLSearchParams`**, jamais en collant des chaînes : il encode les espaces et les accents (`"Terminée"` devient `Termin%C3%A9e`). Les filtres absents ne sont pas ajoutés, sinon `URLSearchParams` écrirait le texte `undefined` dans l'URL.
 3. **Le signal d'annulation et le délai maximal sont combinés** : `AbortSignal.any([signal, AbortSignal.timeout(10000)])`. Les deux cas se distinguent par le nom de l'erreur levée par `fetch` : `AbortError` (annulation voulue, transmise telle quelle et ignorée par `useTaches`) ou `TimeoutError` (délai dépassé, traité comme un serveur injoignable).
 
@@ -265,9 +265,9 @@ LigneTache : la case change → onCocher(tache)                              com
      → changerEtat(4, "Terminée")                                          services/api.js
          → requete() : PATCH http://localhost:8000/taches/4   {"etat": "Terminée"}
          → le navigateur envoie d'abord une requête OPTIONS (vérification CORS : méthode PATCH + JSON)
-             ← CORSMiddleware répond : l'origine http://localhost:5173 est autorisée   backend/main.py
+             ← CORSMiddleware répond : l'origine http://localhost:5173 est autorisée   backend/app/main.py
          → FastAPI vérifie le JSON avec le schéma de modification partielle   (sinon : 422)
-         → la route PATCH appelle la fonction de crud correspondante          main.py → crud/tache.py
+         → la route PATCH appelle la fonction de crud correspondante          app/api/taches.py → app/crud/tache.py
              → db.get(Tache, 4), etat = "Terminée", dateMaj = datetime.now(timezone.utc), commit
              → UPDATE tache SET etat = 'Terminée', "dateMaj" = '2026-11-18 21:30:00+00' WHERE id = 4
                → PostgreSQL (conteneur db)
@@ -515,59 +515,15 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d   
 
 ## 10. Feuille de route du front
 
-**Préparation**
+La feuille de route complète du projet, front compris, est dans [ARCHITECTURE.md, section 12](ARCHITECTURE.md#12-feuille-de-route) : toutes les étapes dans l'ordre, avec leurs sous-étapes, ce que chacune produit et le commit attendu. Elle n'est écrite qu'à cet endroit, pour qu'une même case ne soit jamais cochée dans un document et oubliée dans l'autre. Le front y occupe les étapes 5 (l'interface), 6 (le front dans Docker) et 7 (tests du front et README).
+
+**Déjà fait pour le front**
 
 - [x] Cahier des charges validé (ce document), le 2026-11-18
 - [x] Décision : une tâche décochée repasse à « A faire »
 - [x] Décision : description facultative (un champ vide est envoyé comme `null`)
-- [x] ARCHITECTURE.md mis à jour : l'ancien front (HTML/JS) n'y est plus décrit
-- [x] Historique Git réécrit : ancien front retiré de tous les commits, auteur des commits corrigé
-- [x] Dépôt privé sur GitHub et premier envoi ; ensuite, un envoi à la fin de chaque étape
-- [ ] Nom et logo de l'application choisis
-- [ ] Police de la maquette confirmée
 
-**Backend, avant le front** (détails dans ARCHITECTURE.md, étapes 3 et 4)
+**À décider avant l'étape 5**
 
-- [ ] API dans Docker (`0.0.0.0`, `db:5432`, `root_path` en production)
-- [ ] Tests pytest des routes existantes, sur une base de test dédiée (`get_db` remplacé), jamais sur la base `apitache`
-- [ ] Changements de contrat décidés à la relecture, avec leurs tests : `dateCre` et `dateMaj` retirés des schémas d'entrée et écrits par `crud` ; migration en horodatages UTC (`timestamptz`) ; description facultative (`null` accepté, chaîne vide refusée)
-- [ ] `Etat` défini dans un seul fichier, `response_model` sur les routes
-
-**Backend, au moment où le front en a besoin** (chaque route avec ses tests)
-
-- [ ] CORS, origines lues dans le `.env`
-- [ ] Filtres `GET /taches/?terminee=…&dateEchMin=…&dateEchMax=…`, tri par échéance puis `id`
-- [ ] `GET /taches/compteurs?dateRef=…`, déclarée avant `/taches/{tache_id}`
-- [ ] `PATCH /taches/{tache_id}` (modification partielle : champs absents ignorés, `null` refusé sauf pour `description`)
-
-**Front**
-
-- [ ] Projet créé avec Vite, React Router installé, versions fixées, ESLint sans erreur
-- [ ] `.env`, `.env.example`, `.env.production`
-- [ ] `theme.css` (deux thèmes) et `global.css`
-- [ ] Bascule jour / nuit sans clignotement, choix mémorisé
-- [ ] `utils/dates.js` (heure locale, décalage par jour du calendrier)
-- [ ] `services/api.js` (chemins exacts, `URLSearchParams`, annulation et délai) et `services/erreurs.js` (traduction des `422`)
-- [ ] Navbar, Hero, page d'accueil
-- [ ] Routes, page introuvable, titre de l'onglet
-- [ ] `useTaches`, page Tâches, barre latérale avec compteurs
-- [ ] Liste et ligne de tâche : chargement, liste vide, erreurs
-- [ ] Case à cocher (PATCH, mise à jour optimiste)
-- [ ] Formulaire d'ajout et de modification (validation, `422`, dates de création et de modification)
-- [ ] Suppression avec confirmation
-- [ ] Panneau des vues sur téléphone
-- [ ] Contrôle d'accessibilité : clavier et Lighthouse, dans les deux thèmes
-
-**Docker et publication**
-
-- [ ] `frontend/Dockerfile` (dev et prod), `.dockerignore`, `nginx.conf`
-- [ ] `docker compose up` lance toute l'application
-- [ ] Tests du front (outil à valider)
-- [ ] README
-
-**Plus tard**
-
-- [ ] Table `projet` liée à `tache`, et une vue par projet
-- [ ] « Annuler » juste après avoir coché une tâche
-- [ ] Regroupement par jour dans la vue Prochainement
-- [ ] En-têtes de sécurité dans nginx (dont la CSP)
+- [ ] Nom et logo de l'application (nécessaires à la Navbar et au Hero)
+- [ ] Police de la maquette Figma
