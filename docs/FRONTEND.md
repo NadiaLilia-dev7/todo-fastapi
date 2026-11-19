@@ -38,12 +38,12 @@ La page est composée d'une **barre latérale** (les vues) et d'une **liste** (l
 
 | Vue | URL | Tâches affichées | Requête envoyée à l'API | Tri |
 |---|---|---|---|---|
-| Aujourd'hui | `/taches/aujourdhui` | non terminées, échéance = `J` | `GET /taches/?terminee=false&dateEchMin=J&dateEchMax=J` | échéance, puis `id` |
-| Prochainement | `/taches/prochainement` | non terminées, échéance après `J` | `GET /taches/?terminee=false&dateEchMin=J+1` | échéance, puis `id` |
-| En retard | `/taches/en-retard` | non terminées, échéance avant `J` | `GET /taches/?terminee=false&dateEchMax=J-1` | échéance, puis `id` |
+| Aujourd'hui | `/taches/aujourdhui` | non terminées, échéance = `J` | `GET /taches/?terminee=false&date_echeance_min=J&date_echeance_max=J` | échéance, puis `id` |
+| Prochainement | `/taches/prochainement` | non terminées, échéance après `J` | `GET /taches/?terminee=false&date_echeance_min=J+1` | échéance, puis `id` |
+| En retard | `/taches/en-retard` | non terminées, échéance avant `J` | `GET /taches/?terminee=false&date_echeance_max=J-1` | échéance, puis `id` |
 | Terminées | `/taches/terminees` | état « Terminée », quelle que soit l'échéance | `GET /taches/?terminee=true` | échéance, puis `id` |
 
-Chaque tâche apparaît dans une seule vue. Chaque vue affiche son **compteur** dans la barre latérale (une seule requête : `GET /taches/compteurs?dateRef=J`).
+Chaque tâche apparaît dans une seule vue. Chaque vue affiche son **compteur** dans la barre latérale (une seule requête : `GET /taches/compteurs?date_ref=J`).
 
 **Une ligne de tâche** contient : une case à cocher, le titre, la description (si la tâche en a une), la date d'échéance (format français, par exemple « 20 nov. 2026 »), l'état « En cours » s'il y a lieu, et deux boutons « Modifier » et « Supprimer ».
 
@@ -51,7 +51,7 @@ Chaque tâche apparaît dans une seule vue. Chaque vue affiche son **compteur** 
 
 - **Ajouter une tâche** : bouton dans la barre latérale (et dans le message de liste vide). Ouvre le formulaire dans une fenêtre de dialogue. Date proposée par défaut : aujourd'hui (demain dans la vue Prochainement).
 - **Terminer une tâche** : cocher la case. La tâche quitte la vue tout de suite, les compteurs se mettent à jour.
-- **Décocher une tâche terminée** (vue Terminées) : elle repasse à l'état « A faire » (`PATCH` avec `{"etat": "A faire"}`) et quitte la vue Terminées pour la vue qui correspond à son échéance.
+- **Décocher une tâche terminée** (vue Terminées) : elle repasse à l'état « A faire » (`PATCH` avec `{"etat": "a_faire"}`) et quitte la vue Terminées pour la vue qui correspond à son échéance.
 - **Modifier une tâche** : ouvre le même formulaire, prérempli. Si l'échéance ou l'état change, la tâche peut changer de vue.
 - **Supprimer une tâche** : demande une confirmation (« Supprimer « Courses » ? Cette action est définitive. »). Le bouton « Annuler » a le focus par défaut, pour qu'un appui sur Entrée ne supprime rien par accident.
 
@@ -99,18 +99,18 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **Un hook `useTaches`** qui regroupe la logique des tâches | Le chargement, les erreurs et les mises à jour de la liste et des compteurs sont au même endroit, hors de l'affichage. La page `Taches.jsx` reste courte et lisible. | `Taches.jsx` mélangerait affichage, appels à l'API et gestion d'erreurs sur des centaines de lignes. |
 | **Les composants reçoivent des données et des fonctions par leurs props** ; seule la page `Taches.jsx` (par `useTaches`) modifie les données | Il n'y a qu'un endroit où les données changent : pour comprendre un comportement, on sait où chercher. Les composants sont réutilisables et faciles à tester. | Chaque composant chargerait et modifierait ses propres données, avec des listes qui se contredisent. |
 | **Instants en UTC, échéance sans fuseau, conversion à l'affichage** | Une heure UTC désigne un seul instant, sans heure d'été ni d'hiver ; seul le navigateur, qui connaît le fuseau de l'utilisateur, la convertit pour l'afficher. L'échéance est un jour du calendrier, identique partout. Règles complètes : ARCHITECTURE.md, section 7. | Des heures décalées d'une ou deux heures selon la saison ou le pays, et des échéances affichées la veille sur le continent américain. |
-| **Dates de création et de modification écrites uniquement par le serveur** | Le front n'envoie que `titre`, `description`, `etat` et `dateEch`. Le serveur est la seule horloge de référence, et personne ne peut envoyer une fausse date. | N'importe quel client pourrait envoyer `"dateCre": "2001-01-01"` et l'API l'enregistrerait. |
-| **Filtrage par l'API, avec la date envoyée par le navigateur** (`dateEchMin`, `dateEchMax`, `dateRef`) | Le conteneur de l'API est réglé sur l'heure UTC. À 0 h 30 à Paris, il est encore 23 h 30 la veille en UTC : si le serveur décidait seul de la date du jour, la vue Aujourd'hui afficherait les tâches de la veille pendant une à deux heures. L'API reçoit donc des dates explicites, et c'est le navigateur qui sait quel jour on est pour l'utilisateur. | Des vues fausses autour de minuit ; ou bien tout télécharger pour filtrer dans le navigateur, ce qui ne tient plus quand il y a beaucoup de tâches. |
+| **Dates de création et de modification écrites uniquement par le serveur** | Le front n'envoie que `titre`, `description`, `etat` et `date_echeance`. Le serveur est la seule horloge de référence, et personne ne peut envoyer une fausse date. | N'importe quel client pourrait envoyer `"date_creation": "2001-01-01"` et l'API l'enregistrerait. |
+| **Filtrage par l'API, avec la date envoyée par le navigateur** (`date_echeance_min`, `date_echeance_max`, `date_ref`) | Le conteneur de l'API est réglé sur l'heure UTC. À 0 h 30 à Paris, il est encore 23 h 30 la veille en UTC : si le serveur décidait seul de la date du jour, la vue Aujourd'hui afficherait les tâches de la veille pendant une à deux heures. L'API reçoit donc des dates explicites, et c'est le navigateur qui sait quel jour on est pour l'utilisateur. | Des vues fausses autour de minuit ; ou bien tout télécharger pour filtrer dans le navigateur, ce qui ne tient plus quand il y a beaucoup de tâches. |
 | **Filtre `terminee=true` ou `terminee=false`** plutôt qu'un paramètre `etat=` | Trois vues sur quatre demandent « tout sauf Terminée », ce qu'un paramètre `etat=` à une seule valeur ne sait pas exprimer. `terminee=false` dit exactement ce dont les vues ont besoin, et reste juste si un nouvel état est ajouté un jour. | Trois requêtes (une par état) à fusionner dans le navigateur, ou la liste des états non terminés recopiée dans le front. |
-| **Une route de compteurs** (`GET /taches/compteurs?dateRef=…`) | Une seule requête, et c'est PostgreSQL qui compte (`COUNT`) au lieu de transférer toutes les tâches pour les compter. | Quatre requêtes de liste complètes à chaque modification, juste pour afficher quatre nombres. |
+| **Une route de compteurs** (`GET /taches/compteurs?date_ref=…`) | Une seule requête, et c'est PostgreSQL qui compte (`COUNT`) au lieu de transférer toutes les tâches pour les compter. | Quatre requêtes de liste complètes à chaque modification, juste pour afficher quatre nombres. |
 | **Case à cocher : mise à jour optimiste** | La tâche quitte la vue dès le clic, sans attendre le serveur. En cas d'erreur, elle est remise à sa place et un message l'explique. | Un délai visible à chaque clic ; l'utilisateur recoche en pensant que rien ne s'est passé. |
 | **Une tâche décochée repasse à « A faire »** (décision de Nadia) | L'état qu'elle avait avant d'être terminée (par exemple « En Cours ») n'est enregistré nulle part. « A faire » est aussi ce qu'on attend en décochant. | Il faudrait enregistrer l'état précédent : une colonne et une migration de plus, pour un cas rare. |
-| **Modification partielle (`PATCH`) : un champ absent n'est pas modifié, un `null` est refusé** | Le front n'envoie que les champs modifiés. Côté API, « facultatif » ne veut pas dire « peut valoir `null` » : un `null` explicite sur `titre`, `etat` ou `dateEch` reçoit une réponse `422`. Seule `description` peut être mise à `null`, pour l'effacer. Détail dans ARCHITECTURE.md, section 5. | `{"titre": null}` effacerait le titre en base, et la tâche s'afficherait sans titre. |
+| **Modification partielle (`PATCH`) : un champ absent n'est pas modifié, un `null` est refusé** | Le front n'envoie que les champs modifiés. Côté API, « facultatif » ne veut pas dire « peut valoir `null` » : un `null` explicite sur `titre`, `etat` ou `date_echeance` reçoit une réponse `422`. Seule `description` peut être mise à `null`, pour l'effacer. Détail dans ARCHITECTURE.md, section 5. | `{"titre": null}` effacerait le titre en base, et la tâche s'afficherait sans titre. |
 | **Formulaires : on attend la réponse du serveur** | C'est le serveur qui crée l'`id` et qui peut refuser les données (`422`) ; le formulaire reste ouvert tant que l'enregistrement n'est pas confirmé. | Une tâche affichée qui n'existe pas en base, et une saisie perdue en cas d'erreur. |
 | **Fenêtres de dialogue avec l'élément HTML `<dialog>`** | Le navigateur fournit le focus enfermé dans la fenêtre, la fermeture par Échap et le reste de la page inactif. Rien à installer. | Une bibliothèque de plus, ou une fenêtre faite à la main qui laisse le clavier sortir derrière. |
 | **Annulation des requêtes dépassées** (`AbortController`), combinée au délai maximal de 10 s | Si on clique sur Aujourd'hui puis tout de suite sur En retard, la réponse lente d'Aujourd'hui est annulée. Une annulation voulue n'est jamais une erreur : seul le délai dépassé en est une. | Cette réponse arriverait en dernier et afficherait les tâches d'Aujourd'hui sous le titre « En retard » ; ou bien chaque changement de vue afficherait « Impossible de joindre le serveur ». |
 | **Messages d'erreur écrits par le front, jamais ceux de l'API** | Les messages de validation de Pydantic sont en anglais et techniques (« String should have at least 1 character »). Le front les traduit à partir de leur code `type`, qui est stable, alors que le texte `msg` peut changer d'une version de Pydantic à l'autre. | Des messages en anglais à l'écran, et une traduction qui casse à la prochaine mise à jour. |
-| **Valeurs de l'API séparées des libellés affichés** (`"A faire"` envoyé, « À faire » affiché) | L'API exige ses valeurs exactes ; l'écran peut afficher un français correct sans toucher au contrat de l'API. | Soit des fautes à l'écran, soit des `422` en corrigeant les valeurs. |
+| **Codes stables dans l'API, libellés dans le front** (`"a_faire"` envoyé, « À faire » affiché) | L'API et la base n'échangent que des codes sans espace, sans majuscule ni accent (`a_faire`, `en_cours`, `terminee`) ; la base refuse toute autre valeur. Le front les traduit en français correct, sans toucher au contrat de l'API. | Des libellés en base (« A faire », « En Cours ») avec leurs incohérences, à recopier exactement dans chaque requête et chaque filtre. |
 | **ESLint** (fourni avec le modèle Vite) | Signale les variables inutilisées, les imports manquants et les oublis dans les dépendances de `useEffect`, avant même d'ouvrir le navigateur. | Ces erreurs ne se voient qu'à l'exécution, parfois longtemps après. |
 | **En production, nginx sert le front et relaie `/api` vers l'API** | Le navigateur ne connaît qu'une seule adresse : pas de CORS en production, l'API n'a pas besoin d'être exposée directement, et le même build fonctionne quel que soit le serveur. | Il faudrait publier le port de l'API et figer son adresse dans le build. |
 | **Pas de TypeScript, de bibliothèque CSS ni de gestionnaire d'état** | Choix de pile : React et JavaScript. À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
@@ -212,21 +212,21 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 | `useTaches(vue)` | `hooks/useTaches.js` | `Taches.jsx` | Charge la liste de la vue et les compteurs, annule la requête précédente quand la vue change (et ignore cette annulation : ce n'est pas une erreur), et fournit `ajouter`, `modifier`, `cocher`, `supprimer`, `recharger`. Renvoie `taches`, `compteurs`, `statut` (`chargement`, `pret`, `erreur`), `erreur` et le dernier message à annoncer. | ⏳ |
 | `useTheme()` | `hooks/useTheme.js` | `BoutonTheme` | Lit le thème déjà appliqué par le script de `index.html`, le change, mémorise le choix et suit le réglage du système tant que l'utilisateur n'a rien choisi. | ⏳ |
 | `aujourdhui()`, `decalerJours()` | `utils/dates.js` | `useTaches`, `FormulaireTache` | La date du jour de l'utilisateur au format `AAAA-MM-JJ`, et « demain » ou « hier » pour les filtres. Deux pièges évités ici : `new Date().toISOString()` donne la date **UTC** (donc la veille ou le lendemain près de minuit), et ajouter 24 h en millisecondes donne une mauvaise date le jour du passage à l'heure d'hiver, qui dure 25 h. On décale donc le **jour du calendrier** (`new Date(annee, mois, jour + 1)`). | ⏳ |
-| `formaterEcheance()` | `utils/dates.js` | `LigneTache` | Affiche `dateEch` (« 20 nov. 2026 »). La chaîne `"2026-11-20"` est découpée en année, mois et jour, et jamais passée à `new Date("2026-11-20")`, qui la lit comme minuit UTC et l'affiche le 19 sur le continent américain. | ⏳ |
-| `formaterHorodatage()` | `utils/dates.js` | `FormulaireTache` | Affiche `dateCre` et `dateMaj` à l'heure locale (« 18 nov. 2026 à 22:30 ») avec `Intl.DateTimeFormat("fr-FR", …)`, **sans** option `timeZone` : le navigateur applique le fuseau de l'appareil et ses changements d'heure. | ⏳ |
-| `ETATS`, `LIBELLES_ETAT` | `constants/etats.js` | `FormulaireTache`, `LigneTache`, `useTaches` | Les valeurs exactes attendues par l'API (`"A faire"`, `"En Cours"`, `"Terminée"`) et leur libellé affiché, écrits une seule fois. Copie côté front de `Etat` (voir ARCHITECTURE.md). | ⏳ |
-| `VUES` | `constants/vues.js` | `Sidebar`, `Taches`, `useTaches` | Pour chaque vue : son adresse (`en-retard`), son libellé, les filtres envoyés à l'API (`terminee`, `dateEchMin`, `dateEchMax`), la date proposée par défaut et le message affiché si elle est vide. | ⏳ |
+| `formaterEcheance()` | `utils/dates.js` | `LigneTache` | Affiche `date_echeance` (« 20 nov. 2026 »). La chaîne `"2026-11-20"` est découpée en année, mois et jour, et jamais passée à `new Date("2026-11-20")`, qui la lit comme minuit UTC et l'affiche le 19 sur le continent américain. | ⏳ |
+| `formaterHorodatage()` | `utils/dates.js` | `FormulaireTache` | Affiche `date_creation` et `date_maj` à l'heure locale (« 18 nov. 2026 à 22:30 ») avec `Intl.DateTimeFormat("fr-FR", …)`, **sans** option `timeZone` : le navigateur applique le fuseau de l'appareil et ses changements d'heure. | ⏳ |
+| `ETATS`, `LIBELLES_ETAT` | `constants/etats.js` | `FormulaireTache`, `LigneTache`, `useTaches` | Les valeurs exactes attendues par l'API (`"a_faire"`, `"en_cours"`, `"terminee"`) et leur libellé affiché, écrits une seule fois. Copie côté front de `Etat` (voir ARCHITECTURE.md). | ⏳ |
+| `VUES` | `constants/vues.js` | `Sidebar`, `Taches`, `useTaches` | Pour chaque vue : son adresse (`en-retard`), son libellé, les filtres envoyés à l'API (`terminee`, `date_echeance_min`, `date_echeance_max`), la date proposée par défaut et le message affiché si elle est vide. | ⏳ |
 
 ### 4.5 `services/api.js` et `services/erreurs.js`
 
-**Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, dateEch, dateCre, dateMaj }`. `dateEch` est une date de calendrier (`"2026-11-20"`) ; `dateCre` et `dateMaj` sont des horodatages UTC au format ISO 8601 (`"2026-11-18T21:30:00Z"`) ⏳ après la migration.
+**Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, date_echeance, date_creation, date_maj }`. `date_echeance` est une date de calendrier (`"2026-11-20"`) ; `date_creation` et `date_maj` sont des horodatages UTC au format ISO 8601, avec leur décalage (`"2026-11-16T00:00:00+00:00"`, ou `Z` à la place de `+00:00`). Les noms sont en snake_case, comme en base et dans le code Python : le front lit `tache.date_echeance`.
 
-**Ce que le front envoie.** Uniquement `titre`, `description`, `etat` et `dateEch` (`POST`, `PUT`) ; pour `PATCH`, seulement les champs modifiés (`{"etat": "Terminée"}` pour cocher, `{"etat": "A faire"}` pour décocher). Jamais `id`, `dateCre` ni `dateMaj`. Jamais `null` pour `titre`, `etat` ou `dateEch` (l'API répond `422`) ; une description vide est envoyée comme `null`, jamais comme `""`.
+**Ce que le front envoie.** Uniquement `titre`, `description`, `etat` et `date_echeance` (`POST`, `PUT`) ; pour `PATCH`, seulement les champs modifiés (`{"etat": "terminee"}` pour cocher, `{"etat": "a_faire"}` pour décocher). Jamais `id`, `date_creation` ni `date_maj`. Jamais `null` pour `titre`, `etat` ou `date_echeance` (l'API répond `422`) ; une description vide est envoyée comme `null`, jamais comme `""`.
 
 **Trois règles d'écriture des requêtes :**
 
 1. **Les chemins sont écrits exactement comme les déclare l'API** (dans `app/api/taches.py`) : `/taches/` avec la barre oblique finale pour la liste et l'ajout, `/taches/4` et `/taches/compteurs` sans. Sinon FastAPI répond par une redirection vers l'autre forme, et derrière nginx cette redirection pointe vers une adresse que le navigateur ne peut pas joindre (`http://api:8000/…`, voir section 9).
-2. **Les paramètres d'URL sont construits avec `URLSearchParams`**, jamais en collant des chaînes : il encode les espaces et les accents (`"Terminée"` devient `Termin%C3%A9e`). Les filtres absents ne sont pas ajoutés, sinon `URLSearchParams` écrirait le texte `undefined` dans l'URL.
+2. **Les paramètres d'URL sont construits avec `URLSearchParams`**, jamais en collant des chaînes : il encode les espaces et les accents (`"terminee"` devient `Termin%C3%A9e`). Les filtres absents ne sont pas ajoutés, sinon `URLSearchParams` écrirait le texte `undefined` dans l'URL.
 3. **Le signal d'annulation et le délai maximal sont combinés** : `AbortSignal.any([signal, AbortSignal.timeout(10000)])`. Les deux cas se distinguent par le nom de l'erreur levée par `fetch` : `AbortError` (annulation voulue, transmise telle quelle et ignorée par `useTaches`) ou `TimeoutError` (délai dépassé, traité comme un serveur injoignable).
 
 | Fonction | Défini dans | Requête envoyée | Codes traités | Ce que reçoit l'appelant | État |
@@ -234,10 +234,10 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 | `requete(chemin, options)` (interne, non exportée) | `api.js` | Toutes : ajoute `VITE_API_URL` devant le chemin, envoie et lit du JSON, combine annulation et délai de 10 s | `2xx` : renvoie le JSON. Tout autre code : lève une `ErreurApi`. Réseau coupé ou délai dépassé : `ErreurApi` avec le statut `0`. Annulation voulue : `AbortError` transmise sans transformation | — | ⏳ |
 | `ErreurApi` (classe) | `erreurs.js` | — | — | `statut` (code HTTP, ou `0` si l'API est injoignable), `message` en français pour l'utilisateur, `champs` (pour un `422` : un message français par champ, par exemple `{ titre: "Ce champ ne peut pas être vide." }`) | ⏳ |
 | `traduireErreurs422(detail)` | `erreurs.js` | — | `422` | les messages français par champ, à partir du `type` de chaque erreur Pydantic (table en section 6) | ⏳ |
-| `listerTaches(filtres, signal)` | `api.js` | `GET /taches/?terminee=…&dateEchMin=…&dateEchMax=…` | `200`, `0`, `5xx` | un tableau de tâches, trié | ⏳ filtres à créer côté API |
-| `compterTaches(dateRef, signal)` | `api.js` | `GET /taches/compteurs?dateRef=AAAA-MM-JJ` | `200`, `0`, `5xx` | `{ aujourdhui, prochainement, enRetard, terminees }` | ⏳ route à créer, déclarée **avant** `/taches/{tache_id}` |
-| `creerTache(donnees)` | `api.js` | `POST /taches/` avec `{ titre, description, etat, dateEch }` | `201`, `422`, `0`, `5xx` | la tâche créée, avec son `id` et ses dates | ⏳ |
-| `modifierTache(id, donnees)` | `api.js` | `PUT /taches/{id}` avec `{ titre, description, etat, dateEch }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ |
+| `listerTaches(filtres, signal)` | `api.js` | `GET /taches/?terminee=…&date_echeance_min=…&date_echeance_max=…` | `200`, `0`, `5xx` | un tableau de tâches, trié | ⏳ filtres à créer côté API |
+| `compterTaches(date_ref, signal)` | `api.js` | `GET /taches/compteurs?date_ref=AAAA-MM-JJ` | `200`, `0`, `5xx` | `{ aujourdhui, prochainement, en_retard, terminees }` | ⏳ route à créer, déclarée **avant** `/taches/{tache_id}` |
+| `creerTache(donnees)` | `api.js` | `POST /taches/` avec `{ titre, description, etat, date_echeance }` | `201`, `422`, `0`, `5xx` | la tâche créée, avec son `id` et ses dates | ⏳ |
+| `modifierTache(id, donnees)` | `api.js` | `PUT /taches/{id}` avec `{ titre, description, etat, date_echeance }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ |
 | `changerEtat(id, etat)` | `api.js` | `PATCH /taches/{id}` avec `{ etat }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ route à créer |
 | `supprimerTache(id)` | `api.js` | `DELETE /taches/{id}` | `200`, `404`, `0`, `5xx` | la tâche supprimée | ⏳ |
 
@@ -249,7 +249,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 2. **`onCocher`, `onModifier`, `onSupprimer` ne sont pas définies dans `LigneTache`.** Elles arrivent par les props, depuis `Taches.jsx` (en passant par `ListeTaches`). F12 sur `onCocher` dans `LigneTache` mène à la prop, pas à la fonction : il faut remonter au parent.
 3. **En développement, chaque chargement apparaît deux fois** dans l'onglet Réseau du navigateur. Le mode strict de React (`StrictMode`, dans `main.jsx`) monte les composants deux fois pour repérer les effets mal nettoyés ; la première requête est annulée (statut *canceled*). C'est normal, cela n'arrive pas en production, et aucun message d'erreur ne doit s'afficher.
 4. **Le JavaScript du front s'exécute dans le navigateur, pas dans le conteneur `front`.** Il ne connaît donc pas les noms du réseau Docker (`api`, `db`) : il appelle `http://localhost:8000` en développement et `/api` en production (voir section 9).
-5. **Deux sortes de dates.** `dateEch` est un jour du calendrier (`"2026-11-20"`, sans heure ni fuseau) ; `dateCre` et `dateMaj` sont des instants (`"2026-11-18T21:30:00Z"`, en UTC). Elles ne se lisent pas et ne s'affichent pas avec les mêmes fonctions (section 4.4).
+5. **Deux sortes de dates.** `date_echeance` est un jour du calendrier (`"2026-11-20"`, sans heure ni fuseau) ; `date_creation` et `date_maj` sont des instants (`"2026-11-18T21:30:00Z"`, en UTC). Elles ne se lisent pas et ne s'affichent pas avec les mêmes fonctions (section 4.4).
 
 ---
 
@@ -262,16 +262,16 @@ LigneTache : la case change → onCocher(tache)                              com
  → Taches : onCocher est la fonction cocher fournie par useTaches          pages/Taches.jsx
  → useTaches.cocher(tache)                                                 hooks/useTaches.js
      → retire tout de suite « Courses » de la liste affichée (mise à jour optimiste)
-     → changerEtat(4, "Terminée")                                          services/api.js
-         → requete() : PATCH http://localhost:8000/taches/4   {"etat": "Terminée"}
+     → changerEtat(4, "terminee")                                          services/api.js
+         → requete() : PATCH http://localhost:8000/taches/4   {"etat": "terminee"}
          → le navigateur envoie d'abord une requête OPTIONS (vérification CORS : méthode PATCH + JSON)
              ← CORSMiddleware répond : l'origine http://localhost:5173 est autorisée   backend/app/main.py
          → FastAPI vérifie le JSON avec le schéma de modification partielle   (sinon : 422)
          → la route PATCH appelle la fonction de crud correspondante          app/api/taches.py → app/crud/tache.py
-             → db.get(Tache, 4), etat = "Terminée", dateMaj = datetime.now(timezone.utc), commit
-             → UPDATE tache SET etat = 'Terminée', "dateMaj" = '2026-11-18 21:30:00+00' WHERE id = 4
+             → db.get(Tache, 4), etat = "terminee", date_maj = datetime.now(timezone.utc), commit
+             → UPDATE tache SET etat = 'terminee', date_maj = '2026-11-18 21:30:00+00' WHERE id = 4
                → PostgreSQL (conteneur db)
-         ← 200 et la tâche modifiée, en JSON ("dateMaj": "2026-11-18T21:30:00Z")
+         ← 200 et la tâche modifiée, en JSON ("date_maj": "2026-11-18T21:30:00Z")
      ← requete() renvoie la tâche sous forme d'objet JavaScript
      → useTaches recharge les compteurs : Aujourd'hui −1, Terminées +1
      → annonce « Courses terminée » dans la zone d'annonces (lue par les lecteurs d'écran)

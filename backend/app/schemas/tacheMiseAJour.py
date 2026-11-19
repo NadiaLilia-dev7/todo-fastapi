@@ -1,15 +1,19 @@
-from pydantic import BaseModel, Field
-from enum import Enum
 from datetime import date
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
 
 class Etat(str, Enum):
-    AFAIRE = "A faire"
-    ENCOURS = "En Cours"
-    TERMINEE = "Terminée"
+    A_FAIRE = "a_faire"
+    EN_COURS = "en_cours"
+    TERMINEE = "terminee"
+
 
 class TacheMiseAJour(BaseModel):
+    """Le JSON accepté pour modifier une tâche. La date de modification est écrite par le serveur."""
+
     titre: str = Field(min_length=1)
-    description: str = Field(min_length=1)
+    description: str | None = Field(default=None, min_length=1)
     etat: Etat
-    dateEch: date
-    dateMaj: date = Field(default_factory=date.today)
+    date_echeance: date

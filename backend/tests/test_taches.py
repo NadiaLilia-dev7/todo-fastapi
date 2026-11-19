@@ -1,17 +1,29 @@
 """Tests des routes de l'API, sur la base de test."""
-from datetime import date
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
-TACHE = {"titre": "Courses", "description": "Acheter du pain", "etat": "A faire", "dateEch": "2026-11-20"}
+from app.db import database
+
+TACHE = {"titre": "Courses", "description": "Acheter du pain", "etat": "a_faire", "date_echeance": "2026-11-20"}
 
 
-def creer(client: TestClient, **changements: str) -> dict[str, Any]:
+def creer(client: TestClient, **changements: Any) -> dict[str, Any]:
     """Crée une tâche par l'API et renvoie la tâche créée."""
     reponse = client.post("/taches/", json={**TACHE, **changements})
     assert reponse.status_code == 201
     return reponse.json()
+
+
+def instant_utc(texte: str) -> datetime:
+    """Lit un horodatage du JSON et vérifie qu'il porte son décalage UTC (+00:00 ou Z)."""
+    instant = datetime.fromisoformat(texte)
+    assert instant.utcoffset() == timedelta(0), f"horodatage sans décalage UTC : {texte}"
+    return instant
 
 
 def test_racine(client: TestClient) -> None:
@@ -21,12 +33,41 @@ def test_racine(client: TestClient) -> None:
 
 
 def test_creer_une_tache(client: TestClient) -> None:
+    avant = datetime.now(timezone.utc)
     reponse = client.post("/taches/", json=TACHE)
+    apres = datetime.now(timezone.utc)
     assert reponse.status_code == 201
     tache = reponse.json()
     assert tache["id"] == 1
     assert tache["titre"] == "Courses"
-    assert tache["dateCre"] == date.today().isoformat()
+    assert tache["etat"] == "a_faire"
+    assert tache["date_echeance"] == "2026-11-20"
+    # Un instant UTC écrit par le serveur : comparé à une fenêtre autour de « maintenant », jamais à une valeur exacte
+    assert avant - timedelta(seconds=1) <= instant_utc(tache["date_creation"]) <= apres + timedelta(seconds=1)
+    assert tache["date_maj"] == tache["date_creation"]
+
+
+def test_les_horodatages_du_json_portent_leur_decalage(client: TestClient) -> None:
+    tache = creer(client)
+    for champ in ("date_creation", "date_maj"):
+        instant_utc(tache[champ])
+
+
+def test_le_client_ne_peut_pas_imposer_les_dates_du_serveur(client: TestClient) -> None:
+    tache = creer(client, date_creation="2001-01-01T00:00:00+00:00", date_maj="2001-01-01T00:00:00+00:00")
+    assert instant_utc(tache["date_creation"]).year == datetime.now(timezone.utc).year
+    assert instant_utc(tache["date_maj"]).year == datetime.now(timezone.utc).year
+
+
+def test_la_description_est_facultative(client: TestClient) -> None:
+    reponse = client.post("/taches/", json={k: v for k, v in TACHE.items() if k != "description"})
+    assert reponse.status_code == 201
+    assert reponse.json()["description"] is None
+
+
+def test_creer_refuse_une_description_vide(client: TestClient) -> None:
+    reponse = client.post("/taches/", json={**TACHE, "description": ""})
+    assert reponse.status_code == 422
 
 
 def test_creer_refuse_un_titre_vide(client: TestClient) -> None:
@@ -35,8 +76,9 @@ def test_creer_refuse_un_titre_vide(client: TestClient) -> None:
 
 
 def test_creer_refuse_un_etat_inconnu(client: TestClient) -> None:
-    reponse = client.post("/taches/", json={**TACHE, "etat": "Fini"})
-    assert reponse.status_code == 422
+    for etat in ("Fini", "A faire"):
+        reponse = client.post("/taches/", json={**TACHE, "etat": etat})
+        assert reponse.status_code == 422, etat
 
 
 def test_lister_les_taches_triees_par_id(client: TestClient) -> None:
@@ -62,9 +104,12 @@ def test_lire_une_tache_absente_renvoie_404(client: TestClient) -> None:
 
 def test_modifier_une_tache(client: TestClient) -> None:
     tache = creer(client)
-    reponse = client.put(f"/taches/{tache['id']}", json={**TACHE, "etat": "Terminée"})
+    reponse = client.put(f"/taches/{tache['id']}", json={**TACHE, "etat": "terminee"})
     assert reponse.status_code == 200
-    assert reponse.json()["etat"] == "Terminée"
+    modifiee = reponse.json()
+    assert modifiee["etat"] == "terminee"
+    assert modifiee["date_creation"] == tache["date_creation"]
+    assert instant_utc(modifiee["date_maj"]) >= instant_utc(tache["date_maj"])
 
 
 def test_modifier_une_tache_absente_renvoie_404(client: TestClient) -> None:
@@ -82,3 +127,14 @@ def test_supprimer_une_tache(client: TestClient) -> None:
 def test_supprimer_une_tache_absente_renvoie_404(client: TestClient) -> None:
     reponse = client.delete("/taches/999")
     assert reponse.status_code == 404
+
+
+@pytest.mark.parametrize("colonne, valeur", [("etat", "'A faire'"), ("titre", "NULL")])
+def test_la_base_refuse_une_valeur_interdite(client: TestClient, colonne: str, valeur: str) -> None:
+    """La contrainte sur l'état et les NOT NULL protègent la base, même sans passer par l'API."""
+    valeurs = {"titre": "'x'", "etat": "'a_faire'", colonne: valeur}
+    with pytest.raises(IntegrityError), database.engine.begin() as connexion:
+        connexion.execute(text(
+            "INSERT INTO tache (titre, etat, date_echeance, date_creation, date_maj) "
+            f"VALUES ({valeurs['titre']}, {valeurs['etat']}, '2026-11-20', now(), now())"
+        ))

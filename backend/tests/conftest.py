@@ -11,7 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, pool, text
 
 from app.core.config import settings
 
@@ -47,9 +47,20 @@ def recreer_base_de_test() -> None:
     moteur.dispose()
 
 
-def lancer_alembic(config: Config, commande: Callable[..., None], *arguments: str) -> None:
-    """Lance une commande Alembic sur la connexion de l'application, après le garde-fou."""
-    with database.engine.begin() as connexion:
+def lancer_alembic(
+    config: Config, commande: Callable[..., None], *arguments: str, fuseau: str | None = None
+) -> None:
+    """Lance une commande Alembic sur la base de test, après le garde-fou.
+
+    fuseau : règle la connexion sur un autre fuseau horaire que UTC, pour vérifier
+    qu'une migration ne dépend pas du réglage du serveur.
+    """
+    moteur = database.engine
+    if fuseau is not None:
+        moteur = create_engine(
+            database.engine.url, poolclass=pool.NullPool, connect_args={"options": f"-c timezone={fuseau}"}
+        )
+    with moteur.begin() as connexion:
         verifier_base_de_test(connexion.scalar(text("SELECT current_database()")))
         config.attributes["connection"] = connexion
         commande(config, *arguments)
@@ -68,7 +79,7 @@ def config_alembic() -> Iterator[Config]:
 @pytest.fixture
 def alembic(config_alembic: Config) -> Callable[..., None]:
     """Lance une commande Alembic sur la base de test, garde-fou compris."""
-    return lambda commande, *arguments: lancer_alembic(config_alembic, commande, *arguments)
+    return lambda commande, *arguments, **options: lancer_alembic(config_alembic, commande, *arguments, **options)
 
 
 @pytest.fixture

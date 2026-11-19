@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import database
 from app.main import app
 
-TACHE = {"titre": "Courses", "description": "Acheter du pain", "etat": "A faire", "dateEch": "2026-11-20"}
+TACHE = {"titre": "Courses", "description": "Acheter du pain", "etat": "a_faire", "date_echeance": "2026-11-20"}
 
 
 def test_une_erreur_de_base_est_journalisee_et_annulee(
