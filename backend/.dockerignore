@@ -10,3 +10,8 @@ venv/
 
 # Cache des tests (étape 4)
 .pytest_cache/
+
+# Tests et outils de développement : jamais dans l'image de production
+tests/
+pytest.ini
+requirements-dev.txt

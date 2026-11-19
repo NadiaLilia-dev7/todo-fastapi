@@ -1,76 +1,63 @@
 from logging.config import fileConfig
 
-from sqlalchemy import create_engine
-from sqlalchemy import pool
-from app.models.tache import Tache
-from app.db.database import Base
-from app.core.config import settings
-
+from sqlalchemy import create_engine, pool
+from sqlalchemy.engine import Connection
 
 from alembic import context
 
-# this is the Alembic Config object, which provides
-# access to the values within the .ini file in use.
+from app.core.config import settings
+from app.db.database import Base
+
+# Cet import paraît inutilisé (VS Code le grise), mais il est indispensable : il enregistre
+# la table tache dans Base.metadata. Sans lui, « alembic revision --autogenerate » croirait
+# que la table a disparu, et générerait une migration qui la SUPPRIME.
+from app.models.tache import Tache  # noqa: F401
+
+# L'objet Config d'Alembic : il donne accès aux réglages de alembic.ini
 config = context.config
 
-
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
+# Les journaux d'Alembic sont réglés dans alembic.ini. disable_existing_loggers=False :
+# appelé depuis les tests, Alembic ne doit pas couper les journaux de l'application.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
+# Les tables que connaît le code : comparées à la base par --autogenerate et par « alembic check »
 target_metadata = Base.metadata
-
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
 
 
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-
-    """
-    url = settings.database_url
+    """Mode hors ligne : écrit le SQL des migrations sans se connecter à la base."""
     context.configure(
-        url=url,
+        url=settings.database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
+    with context.begin_transaction():
+        context.run_migrations()
 
+
+def do_run_migrations(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
+    """Mode normal : applique les migrations sur la base.
 
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-
+    Les tests transmettent leur propre connexion, vers la base de test
+    (config.attributes["connection"], recette « Sharing a Connection » de la doc Alembic).
+    Sinon, Alembic ouvre sa propre connexion vers la base de settings.
     """
-    connectable = create_engine(settings.database_url, poolclass=pool.NullPool)
+    connexion_transmise = config.attributes.get("connection")
+    if connexion_transmise is not None:
+        do_run_migrations(connexion_transmise)
+        return
 
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
-
-        with context.begin_transaction():
-            context.run_migrations()
+    moteur = create_engine(settings.database_url, poolclass=pool.NullPool)
+    with moteur.connect() as connexion:
+        do_run_migrations(connexion)
 
 
 if context.is_offline_mode():

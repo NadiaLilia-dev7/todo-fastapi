@@ -60,10 +60,10 @@ todo_fastapi/
 └── backend/              ← uvicorn, alembic et pytest se lancent depuis ce dossier
     ├── venv/             bibliothèques Python du projet (jamais dans Git)
     ├── requirements.txt  liste des bibliothèques et de leurs versions
-    ├── requirements-dev.txt  outils de développement (pytest, httpx), jamais dans l'image
+    ├── requirements-dev.txt  outils de développement (pytest, httpx2), versions figées, jamais dans l'image
     ├── Dockerfile        recette de l'image de l'API (Python 3.12.16, utilisateur api, migrations puis uvicorn)
-    ├── .dockerignore     ce qui n'entre jamais dans l'image : venv/, __pycache__/, .env
-    ├── pytest.ini        réglages de pytest : où sont les tests, d'où importer le code
+    ├── .dockerignore     ce qui n'entre jamais dans l'image : venv/, __pycache__/, .env, tests/, pytest.ini, requirements-dev.txt
+    ├── pytest.ini        réglages de pytest : où sont les tests, d'où importer le code ; un avertissement fait échouer les tests
     ├── app/              ← le code de l'API : un seul paquet Python
     │   ├── __init__.py   fait de app/ un paquet (idem dans chaque sous-dossier)
     │   ├── main.py       les routes de l'API + get_db
@@ -77,7 +77,8 @@ todo_fastapi/
     │       ├── __init__.py   charge crud.tache, pour que « from app import crud » suffise
     │       └── tache.py      les actions sur la table : créer, lire, modifier, supprimer
     ├── tests/
-    │   ├── conftest.py   base de test dédiée (apitache_test), get_db remplacé, table vidée avant chaque test
+    │   ├── conftest.py   base de test apitache_test : recréée, construite par les migrations, garde-fou, table vidée avant chaque test
+    │   ├── test_migrations.py  le modèle et les migrations décrivent-ils la même base ? (alembic check)
     │   └── test_taches.py  11 tests des 6 routes (200, 201, 404, 422)
     ├── alembic.ini       réglages d'Alembic (sans adresse de base : elle vient du .env)
     └── alembic/
@@ -262,6 +263,8 @@ alembic current                                                  # affiche la mi
 
 Une migration déjà appliquée ne se modifie plus : on en crée une nouvelle.
 
+Les tests appliquent toutes les migrations à chaque lancement (`upgrade head`), vérifient qu'elles correspondent au modèle (`alembic check`), puis les défont (`downgrade base`). Pour cela, `alembic/env.py` accepte une connexion transmise par les tests (`config.attributes["connection"]`), et garde son comportement habituel en ligne de commande. Dans `env.py`, l'import `from app.models.tache import Tache` paraît inutilisé, mais il est indispensable : sans lui, `--autogenerate` générerait une migration qui supprime la table.
+
 ---
 
 ## 10. Lancer le projet
@@ -297,16 +300,23 @@ uvicorn app.main:app --reload     # puis ouvrir http://127.0.0.1:8000/docs
 
 ### Lancer les tests
 
-Les tests tournent dans le venv. Ils utilisent la base `apitache_test`, créée automatiquement au premier lancement sur le serveur PostgreSQL du conteneur `db`, qui doit tourner. Ils ne touchent jamais `apitache` : `get_db` est remplacé par `app.dependency_overrides`, et `tests/conftest.py` refuse toute base dont le nom ne finit pas par `_test`.
+Les tests tournent dans le venv, sur le serveur PostgreSQL du conteneur `db`, qui doit tourner. À chaque lancement :
+
+1. **Avant d'importer l'application**, `tests/conftest.py` règle la configuration sur la base `apitache_test` : le moteur de `app.db.database` vise lui-même la base de test, pas seulement `get_db`.
+2. **Garde-fou** : la base visée par ce moteur, puis la base réellement connectée (`SELECT current_database()`), doivent finir par `_test` et différer de la base de l'application. Sinon, les tests s'arrêtent avant toute suppression ou écriture.
+3. La base de test est **supprimée puis recréée** (`DROP DATABASE … WITH (FORCE)`, puis `CREATE`) : jamais d'état hérité d'un lancement interrompu.
+4. Elle est **construite par les migrations** (`alembic upgrade head`), comme la vraie base, et non par le modèle. Une migration fausse fait donc échouer les tests.
+5. `test_migrations.py` lance `alembic check` : il échoue si le modèle et les migrations divergent.
+6. En fin de session, `alembic downgrade base` défait toutes les migrations, ce qui teste aussi les retours en arrière.
 
 ```bash
 # depuis todo_fastapi/backend/, venv activé
-pip install -r requirements-dev.txt   # une seule fois : pytest et httpx
-pytest                                # tous les tests : « 11 passed »
+pip install -r requirements-dev.txt   # une seule fois : pytest et httpx2
+pytest                                # tous les tests : « 12 passed », sans avertissement
 pytest -v                             # le détail, test par test
 ```
 
-L'avertissement `StarletteDeprecationWarning` sur httpx est attendu : il vient de Starlette et n'empêche pas les tests de tourner.
+Le moindre avertissement fait échouer les tests (`filterwarnings = error` dans `pytest.ini`) : un avertissement non bloquant passe inaperçu.
 
 ### L'API dans Docker : quatre réglages
 
@@ -333,7 +343,7 @@ Validées avec le mentor le 2026-11-19. L'étape où chacune est faite figure da
 - ✅ **Images Docker en version exacte** (`python:3.12.16-slim-trixie`, `postgres:17.12-trixie`), étape 3. Avec `postgres:17` tout court, un `docker compose pull` peut changer de version sans prévenir. La version exacte rend l'installation reproductible. `17.12` est la version qui tourne déjà : les données ne sont pas touchées.
 - ✅ **L'API tourne sans droits d'administration dans son conteneur** (utilisateur dédié, pas `root`), étape 3. Une faille dans l'API ne donnerait pas le contrôle du conteneur.
 - ✅ **Le conteneur `api` reçoit les variables `POSTGRES_*` une par une** (rubrique `environment`), et non tout le `.env` (`env_file`), étape 3. Chaque conteneur ne reçoit que ce dont il a besoin : une variable ajoutée au `.env` pour un autre usage n'arrive pas dans le conteneur.
-- ✅ **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. `get_db` est remplacé par `app.dependency_overrides`, et la configuration des tests refuse de s'exécuter si la base visée est `apitache`. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
+- ✅ **Tests sur une base de test dédiée** (`apitache_test`), étape 4.1. Pendant les tests, aucun moteur de l'application ne vise `apitache` : la configuration est réglée sur `apitache_test` avant d'importer l'application, et un garde-fou vérifie la base réellement utilisée (nom en `_test`, différent de la base de l'application) avant toute écriture. La base de test est recréée à chaque lancement et construite par les migrations Alembic, pour qu'une migration fausse fasse échouer les tests. Un test qui crée et supprime des tâches ne doit jamais toucher les vraies données.
 - ✅ **Code de l'API regroupé dans `app/`**, étape 4.2, en une seule fois, une fois les tests en place, avec `git mv` pour que Git garde l'historique de chaque fichier. Le code qui fait tourner l'API est séparé de l'outillage (`alembic/`, `tests/`, `requirements.txt`). Un seul nom de premier niveau (`from app.models.tache import Tache`) évite qu'un nom générique comme `db`, `models` ou `schemas` entre en conflit avec une bibliothèque installée. C'est aussi la disposition de la documentation de FastAPI.
 - ✅ **`app/core/config.py` : configuration typée avec pydantic-settings**, étape 4.3. Une classe `Settings` déclare chaque variable avec son type : s'il en manque une, l'API refuse de démarrer avec un message qui la nomme, au lieu de planter plus tard sur une adresse de base contenant `None`. L'adresse est construite avec `sqlalchemy.engine.URL.create()`, qui protège les caractères spéciaux du mot de passe. Aujourd'hui, la f-string casse si le mot de passe contient `@` ou `/` : c'est pour ça qu'il a été généré en hexadécimal. Elle est définie une seule fois et réutilisée par Alembic.
 - **Routes dans `app/api/taches.py`, avec un `APIRouter`**, étape 4.4. `app/main.py` ne fait plus qu'assembler : création de l'application, CORS, inclusion des routeurs. Il reste le point de départ, court et lisible. Chaque ressource a son fichier de routes : la future table `projet` aura le sien sans allonger `app/main.py`.
@@ -374,7 +384,7 @@ Deux règles valent pour toutes les étapes :
 
 **Produit :** une API testée automatiquement, rangée dans `app/`, configurée par une classe typée, avec un contrat de données définitif (dates UTC, description facultative, réponses décrites par `response_model`).
 
-- [x] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`) : `requirements-dev.txt` (pytest, et httpx qu'exige le `TestClient` de FastAPI) ; `tests/conftest.py` (`get_db` remplacé par `app.dependency_overrides`, refus de s'exécuter si la base visée est `apitache`) ; tests des six routes actuelles (`200`, `201`, `404`, `422`). → commit « Tests : pytest sur une base de test dédiée »
+- [x] **4.1** Tests pytest sur une **base de test dédiée** (`apitache_test`), recréée à chaque lancement et construite par les migrations (`upgrade head`, puis `downgrade base` en fin de session) ; garde-fou sur la base réellement utilisée par le moteur de l'application et par Alembic ; test `alembic check` ; avertissements bloquants ; `requirements-dev.txt` figé (pytest, httpx2). → commits « Tests : pytest sur une base de test dédiée » et « Tests : base construite par les migrations, avertissements bloquants »
 - [x] **4.2** Regroupement dans `app/`, **en une seule fois** : `git mv`, imports, `alembic/env.py`, commande uvicorn du `Dockerfile`, documentation. Tests au vert avant et après. → commit « Structure : code de l'API regroupé dans app/ »
 - [x] **4.3** `app/core/config.py` : classe `Settings` (pydantic-settings), refus de démarrer s'il manque une variable, adresse construite avec `URL.create()`, réutilisée par Alembic. → commit « Configuration : Settings et URL.create() »
 - [ ] **4.4** `app/api/taches.py` : routes dans un `APIRouter` ; `app/main.py` ne fait plus qu'assembler. → commit « Routes : APIRouter »
