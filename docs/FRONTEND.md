@@ -127,6 +127,11 @@ frontend/
 ├── .env                  VITE_API_URL pour le développement (jamais dans Git)
 ├── .env.example          modèle du .env, sans valeur sensible (dans Git)
 ├── .env.production       VITE_API_URL=/api, lu par npm run build (dans Git : aucune donnée sensible)
+├── .gitignore            node_modules/, dist/, *.local (fourni par le modèle Vite ; .env est ignoré par le .gitignore de la racine)
+├── .npmrc                save-exact=true : npm enregistre chaque version exacte, sans ^
+├── .nvmrc                la version de Node du projet (24.15.0), lue par nvm
+├── node_modules/         bibliothèques installées par npm install (jamais dans Git)
+├── dist/                 le site compilé par npm run build (jamais dans Git)
 ├── index.html            la page unique ; contient le script qui applique le thème avant l'affichage
 ├── package.json          dépendances et scripts : dev, build, lint, preview
 ├── package-lock.json     versions exactes installées (dans Git : même installation partout)
@@ -135,7 +140,8 @@ frontend/
 ├── Dockerfile            ⏳ deux cibles : dev (serveur Vite) et prod (nginx)
 ├── .dockerignore         ⏳ exclut node_modules/, dist/, .env et *.local — mais PAS .env.production
 ├── nginx.conf            ⏳ prod : sert dist/ et relaie /api vers le service api
-├── public/               fichiers copiés tels quels (icône de l'onglet : un « H »)
+├── public/               fichiers copiés tels quels
+│   └── favicon.svg       l'icône de l'onglet : un « H » jaune sur fond violet
 └── src/
     ├── main.jsx          point d'entrée : démarre React, charge theme.css et global.css, active le routeur
     ├── App.jsx           UNIQUEMENT de l'assemblage : Navbar + routes
@@ -170,6 +176,8 @@ frontend/
 - `utils/dates.js` : les dates sont le piège principal de cette application (voir sections 2.6 et 4.4) et doivent être traitées à un seul endroit.
 - `constants/` : les valeurs d'état et la définition des vues servent à plusieurs fichiers ; écrites une seule fois, elles ne peuvent pas diverger. Ajouter une vue revient à ajouter une entrée dans `vues.js`.
 - `.env.production` : voir section 8.
+- `.npmrc` : sans lui, `npm install` écrit `"^19.3.1"` dans `package.json`, ce qui autorise npm à installer plus tard une version plus récente. Avec `save-exact=true`, il écrit `"19.3.1"` : tout le monde installe la même version.
+- `.nvmrc` : la version de Node est écrite dans le projet. Sur une autre machine, `nvm install`, lancé sans numéro dans `frontend/`, lit ce fichier, installe cette version et l'active.
 - `BoutonTheme/` : la bascule de thème a sa propre logique et ses propres règles d'accessibilité ; la Navbar ne fait que la placer.
 - `Dialogue/` : le formulaire et la confirmation de suppression utilisent la même fenêtre `<dialog>`.
 - `PageIntrouvable.jsx` : une URL inconnue doit afficher un message, pas une page blanche.
