@@ -18,7 +18,7 @@ Légende des états : ✅ fait et utilisé · ⏳ prévu, pas encore branché
 
 **Ce que le projet montre.** Une application complète, de l'interface à la base : React (Vite, React Router) pour l'interface, FastAPI pour l'API, PostgreSQL pour les données, et Docker Compose pour lancer l'ensemble en une commande.
 
-**Identité.** La disposition de la page Tâches s'inspire des applications de gestion de tâches du marché (barre latérale de vues, liste, case à cocher). Le nom, le logo et les couleurs sont propres au projet : ⏳ nom et logo à choisir.
+**Identité.** La disposition de la page Tâches s'inspire des applications de gestion de tâches du marché (barre latérale de vues, liste, case à cocher). Le nom et les couleurs sont propres au projet. L'application s'appelle **« Hype Motiv »** (nom technique : `hype-motiv`). Il n'y a pas de logo dessiné : le nom, écrit dans la police de l'application, sert de logo dans la Navbar. L'icône de l'onglet est un « H ».
 
 ---
 
@@ -26,8 +26,8 @@ Légende des états : ✅ fait et utilisé · ⏳ prévu, pas encore branché
 
 ### 2.1 Page d'accueil — `/`
 
-- La **Navbar**, présente sur toutes les pages : logo et nom de l'application, liens « Accueil » et « Mes tâches », bouton de thème jour / nuit.
-- Le **Hero** : le nom de l'application, une phrase qui dit à quoi elle sert, et un bouton « Voir mes tâches » qui mène à `/taches/aujourdhui`.
+- La **Navbar**, présente sur toutes les pages : le nom « Hype Motiv », qui sert de logo, liens « Accueil » et « Mes tâches », bouton de thème jour / nuit.
+- Le **Hero** : le nom « Hype Motiv », une phrase qui dit à quoi elle sert, et un bouton « Voir mes tâches » qui mène à `/taches/aujourdhui`.
 - Une **présentation** en trois blocs courts : les quatre vues, l'usage sur téléphone, le mode jour / nuit.
 
 ### 2.2 Page Tâches — `/taches/:vue`
@@ -135,11 +135,11 @@ frontend/
 ├── Dockerfile            ⏳ deux cibles : dev (serveur Vite) et prod (nginx)
 ├── .dockerignore         ⏳ exclut node_modules/, dist/, .env et *.local — mais PAS .env.production
 ├── nginx.conf            ⏳ prod : sert dist/ et relaie /api vers le service api
-├── public/               fichiers copiés tels quels (icône de l'onglet)
+├── public/               fichiers copiés tels quels (icône de l'onglet : un « H »)
 └── src/
     ├── main.jsx          point d'entrée : démarre React, charge theme.css et global.css, active le routeur
     ├── App.jsx           UNIQUEMENT de l'assemblage : Navbar + routes
-    ├── assets/           logo (SVG) et polices
+    ├── assets/           images éventuelles (la police vient de npm, voir section 7.4)
     ├── styles/
     │   ├── theme.css     variables : couleurs des deux thèmes, polices, tailles, espacements
     │   └── global.css    règles communes : fond, texte, liens, boutons, focus
@@ -196,7 +196,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 | `Accueil` | `pages/Accueil.jsx` | `App.jsx`, route `/` | Hero et présentation | — | aucun | ⏳ |
 | `Taches` | `pages/Taches.jsx` | `App.jsx`, route `/taches/:vue` | Lit la vue dans l'URL, appelle `useTaches`, ouvre et ferme le formulaire et la confirmation, gère l'ouverture du menu sur téléphone | — (lit `:vue` avec `useParams`) | toutes, par `useTaches` | ⏳ |
 | `PageIntrouvable` | `pages/PageIntrouvable.jsx` | `App.jsx` (route `*`), `Taches.jsx` (vue inconnue) | Message et lien vers l'accueil | — | aucun | ⏳ |
-| `Navbar` | `components/Navbar/Navbar.jsx` | `App.jsx` | Lien d'évitement, logo et nom, liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
+| `Navbar` | `components/Navbar/Navbar.jsx` | `App.jsx` | Lien d'évitement, nom « Hype Motiv » (qui sert de logo), liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
 | `BoutonTheme` | `components/BoutonTheme/BoutonTheme.jsx` | `Navbar` | Bascule jour / nuit | — (utilise `useTheme`) | aucun | ⏳ |
 | `Hero` | `components/Hero/Hero.jsx` | `Accueil` | Titre, phrase de présentation, bouton vers les tâches | — | aucun | ⏳ |
 | `Sidebar` | `components/Sidebar/Sidebar.jsx` | `Taches` | Liens des quatre vues avec leur compteur, bouton « Ajouter une tâche » ; panneau escamotable sur téléphone | `compteurs`, `ouverte`, `onFermer`, `onAjouter` | aucun | ⏳ |
@@ -377,7 +377,8 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 
 ### 7.4 Polices et tailles
 
-- ⏳ Police : celle de la maquette Figma, à confirmer. Ses fichiers seront placés dans `src/assets/` plutôt que chargés depuis les serveurs de Google : aucune requête vers un service extérieur (adresse IP des visiteurs non transmise, application utilisable hors connexion), et pas de dépendance à un service tiers. Police de secours : celle du système.
+- **Police : Inter, pour tout le texte.** Elle est installée par npm avec Fontsource, en version variable (un seul fichier pour toutes les graisses), à une version fixée. Ses fichiers font partie du build : aucune requête vers Google Fonts (adresse IP des visiteurs non transmise, application utilisable hors connexion), et pas de dépendance à un service tiers. Police de secours : celle du système.
+- **`font-variant-numeric: tabular-nums`** pour les heures et les chiffres (compteurs, dates) : chaque chiffre a la même largeur, et les colonnes ne bougent pas quand un nombre change.
 - Toutes les tailles sont en `rem` (1 rem = 16 px par défaut) : l'application suit la taille de texte choisie par l'utilisateur dans son navigateur.
 
 ### 7.5 Responsive
@@ -390,7 +391,7 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 
 ### 7.6 Accessibilité
 
-**Structure.** `<html lang="fr">` ; `<header>` pour la Navbar ; deux `<nav>` nommées (« Navigation principale », « Vues ») ; un seul `<main>` ; un titre `<h1>` par page (sur la page Tâches, le nom de la vue). Le titre de l'onglet change avec la page : « Aujourd'hui · *nom de l'application* ».
+**Structure.** `<html lang="fr">` ; `<header>` pour la Navbar ; deux `<nav>` nommées (« Navigation principale », « Vues ») ; un seul `<main>` ; un titre `<h1>` par page (sur la page Tâches, le nom de la vue). Le titre de l'onglet change avec la page : « Aujourd'hui · Hype Motiv ».
 
 **Clavier.** Tout est utilisable sans souris, dans l'ordre visuel. Le premier élément atteint avec Tab est un lien d'évitement « Aller au contenu », qui saute la Navbar. Le focus est toujours visible (contour de 3 px de la couleur `--couleur-focus`, décalé de 2 px) : jamais d'`outline: none` sans remplacement. Seuls des éléments natifs sont cliquables (`<button>`, `<a>`, `<input>`), jamais une `<div>`.
 
@@ -524,7 +525,7 @@ La feuille de route complète du projet, front compris, est dans [ARCHITECTURE.m
 - [x] Décision : une tâche décochée repasse à « A faire »
 - [x] Décision : description facultative (un champ vide est envoyé comme `null`)
 
-**À décider avant l'étape 5**
+**Décidé avant l'étape 5**
 
-- [ ] Nom et logo de l'application (nécessaires à la Navbar et au Hero)
-- [ ] Police de la maquette Figma
+- [x] Nom : « Hype Motiv » (nom technique `hype-motiv`) ; pas de logo dessiné, le nom en texte sert de logo ; icône d'onglet : un « H »
+- [x] Police : Inter, installée par npm (Fontsource, version variable, version fixée)

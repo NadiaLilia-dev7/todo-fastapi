@@ -439,18 +439,19 @@ Deux règles valent pour toutes les étapes :
 
 ### Étape 5 — Le front React
 
-**Avant de commencer :** nom, logo et police de l'application choisis.
+**Décidé avant de commencer :** l'application s'appelle « Hype Motiv » (nom technique `hype-motiv`), sans logo dessiné (le nom en texte sert de logo), avec la police Inter. Le dossier `todo_fastapi` et le dépôt ne sont **pas** renommés maintenant : voir « Plus tard ».
 
 **Produit :** l'application complète en développement : accueil, page Tâches avec ses quatre vues et leurs compteurs, ajout, modification, case à cocher, suppression, thèmes jour et nuit, responsive et accessible. Les routes de l'API arrivent au moment où le front en a besoin, chacune avec ses tests.
 
-- [ ] **5.1** Projet Vite et React Router, versions fixées, ESLint sans erreur, modèle de départ nettoyé ; `.env`, `.env.example`, `.env.production`. → commit « Front : projet Vite et React Router »
-- [ ] **5.2** Charte : `theme.css` (deux thèmes), `global.css`, script de thème dans `index.html`, `useTheme`, `BoutonTheme`. → commit « Front : charte graphique et thèmes jour/nuit »
+- [ ] **5.1** Projet Vite et React Router, versions fixées, ESLint sans erreur, modèle de départ nettoyé, icône d'onglet « H » à la place de celle de Vite ; `.env`, `.env.example`, `.env.production`. → commit « Front : projet Vite et React Router »
+- [ ] **5.2** Charte : `theme.css` (deux thèmes), police Inter installée par npm (Fontsource, version variable fixée), `global.css`, script de thème dans `index.html`, `useTheme`, `BoutonTheme`. → commit « Front : charte graphique et thèmes jour/nuit »
 - [ ] **5.3** Fondations : `utils/dates.js`, `constants/` (états, vues), `services/api.js` et `services/erreurs.js`. → commit « Front : dates, constantes et accès à l'API »
 - [ ] **5.4** Navbar, Hero, page d'accueil, routes, page introuvable, titre de l'onglet. → commit « Front : accueil, navigation et routes »
 - [ ] **5.5** API : CORS (origines lues par `Settings`), filtres (`terminee`, `date_echeance_min`, `date_echeance_max`, tri par `date_echeance` puis `id`), `GET /taches/compteurs` déclarée avant `/taches/{tache_id}`, avec leurs tests. Front : `useTaches`, page Tâches, `Sidebar` avec compteurs, `ListeTaches`, `LigneTache` (chargement, liste vide, erreurs). → commits « API : CORS, filtres et compteurs » puis « Front : page Tâches et vues »
 - [ ] **5.6** API : `PATCH /taches/{tache_id}` (champs non nuls, `exclude_unset`, `.value` pour `etat`), avec ses tests. Front : case à cocher avec mise à jour optimiste. → commits « API : modification partielle (PATCH) » puis « Front : case à cocher »
-- [ ] **5.7** `Dialogue`, `FormulaireTache` (ajout, modification, validation, `422` traduits, dates de création et de modification à l'heure locale), suppression avec confirmation. → commit « Front : formulaire et suppression »
-- [ ] **5.8** Panneau des vues sur téléphone ; contrôle d'accessibilité (clavier, Lighthouse, dans les deux thèmes). → commit « Front : responsive et accessibilité » → envoi
+- [ ] **5.7** Tâches urgentes. API : migration qui ajoute une colonne `urgente` (booléen, `NOT NULL`, `server_default` false) ; `urgente` facultatif dans `TacheCreation` (false par défaut), **obligatoire** dans `TacheMiseAJour` (le PUT remplace toute la tâche : un défaut à false retirerait l'urgence en silence), présent dans `TacheLecture` et dans le PATCH ; filtre `?urgente=true` sur `GET /taches/` (tâches non terminées, triées par `date_echeance` puis `id`) ; nombre d'urgentes dans `GET /taches/compteurs` ; tests pour chaque point. Front : drapeau sur chaque ligne (bouton avec `aria-pressed`), repère avec une icône **et** le mot « Urgent » (pas la couleur seule), bouton « Tâches urgentes (N) » au-dessus de la liste, vue `/taches/urgentes`. → commits « API : tâches urgentes » puis « Front : tâches urgentes »
+- [ ] **5.8** `Dialogue`, `FormulaireTache` (ajout, modification, validation, `422` traduits, dates de création et de modification à l'heure locale), suppression avec confirmation. → commit « Front : formulaire et suppression »
+- [ ] **5.9** Panneau des vues sur téléphone ; contrôle d'accessibilité (clavier, Lighthouse, dans les deux thèmes). → commit « Front : responsive et accessibilité » → envoi
 
 ### Étape 6 — Le front dans Docker
 
@@ -471,6 +472,7 @@ Deux règles valent pour toutes les étapes :
 
 ### Plus tard
 
+- [ ] Renommer le dossier `todo_fastapi` et le dépôt en `hype-motiv`, dans une étape à part. Compose tire le nom du projet du dossier, et le volume de la base s'appelle `todo_fastapi_todo_data` : un renommage sans précaution démarrerait sur un volume vide. Il faudra d'abord copier les données (sauvegarde `pg_dump` puis restauration, ou nom de projet fixé dans `docker-compose.yml`).
 - [ ] Table `projet` liée à `tache` (clé étrangère), et une vue par projet dans le front
 - [ ] « Annuler » juste après avoir coché une tâche
 - [ ] Regroupement par jour dans la vue Prochainement
