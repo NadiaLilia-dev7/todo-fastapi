@@ -4,8 +4,10 @@ crud ne connaît pas HTTP : quand une tâche n'existe pas, il renvoie None,
 et c'est la route qui répond 404.
 """
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -55,8 +57,8 @@ def modifier_tache(tache_id: int, tache_modifiee: TacheMiseAJour, db: Session) -
         raise
 
 
-def lister_taches(db: Session) -> list[Tache]:
-    return db.query(Tache).order_by(Tache.id).all()
+def lister_taches(db: Session) -> Sequence[Tache]:
+    return db.scalars(select(Tache).order_by(Tache.id)).all()
 
 
 def lire_tache(tache_id: int, db: Session) -> Tache | None:

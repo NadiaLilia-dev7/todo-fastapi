@@ -68,3 +68,9 @@ def test_la_migration_refuse_des_donnees_incompletes(alembic: Callable[..., None
     finally:
         executer("TRUNCATE tache RESTART IDENTITY")
         alembic(command.upgrade, "head")
+
+
+def test_un_seul_index_sur_la_cle_primaire(alembic: Callable[..., None]) -> None:
+    """La clé primaire a déjà son index : ix_tache_id faisait doublon et a été retiré."""
+    index = {ligne.indexname for ligne in executer("SELECT indexname FROM pg_indexes WHERE tablename = 'tache'")}
+    assert index == {"tache_pkey"}

@@ -221,7 +221,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 **Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, date_echeance, date_creation, date_maj }`. `date_echeance` est une date de calendrier (`"2026-11-20"`) ; `date_creation` et `date_maj` sont des horodatages UTC au format ISO 8601, avec leur décalage (`"2026-11-16T00:00:00Z"` ; `Z` est l'écriture courte de `+00:00`). Les noms sont en snake_case, comme en base et dans le code Python : le front lit `tache.date_echeance`.
 
-**Ce que le front envoie.** Uniquement `titre`, `description`, `etat` et `date_echeance` (`POST`, `PUT`) ; pour `PATCH`, seulement les champs modifiés (`{"etat": "terminee"}` pour cocher, `{"etat": "a_faire"}` pour décocher). Jamais `id`, `date_creation` ni `date_maj`. Jamais `null` pour `titre`, `etat` ou `date_echeance` (l'API répond `422`) ; une description vide est envoyée comme `null`, jamais comme `""`.
+**Ce que le front envoie.** Uniquement `titre`, `description`, `etat` et `date_echeance` (`POST`, `PUT`) ; pour `PATCH`, seulement les champs modifiés (`{"etat": "terminee"}` pour cocher, `{"etat": "a_faire"}` pour décocher). Jamais `id`, `date_creation` ni `date_maj`, ni aucun autre champ : l'API refuse tout champ qu'elle ne connaît pas (`422`, type `extra_forbidden`). Jamais `null` pour `titre`, `etat` ou `date_echeance` (l'API répond `422`) ; une description vide est envoyée comme `null`, jamais comme `""`.
 
 **Trois règles d'écriture des requêtes :**
 
@@ -310,6 +310,7 @@ Les noms exacts du schéma et de la fonction de `crud` pour PATCH seront fixés 
 | `string_type` | « Ce champ doit contenir du texte. » |
 | `enum` | « Choisissez un état dans la liste. » |
 | `date_parsing`, `date_from_datetime_parsing`, `date_type` | « Cette date n'est pas valide. » |
+| `extra_forbidden` | Message général : « La demande a été refusée par le serveur. » C'est une erreur de développement (un champ que l'API ne connaît pas, souvent une faute de nom) : le détail part dans la console. |
 | tout autre code | « Cette valeur a été refusée. » |
 
 Une erreur dont le `loc` ne correspond à aucun champ du formulaire (paramètre d'URL, corps illisible) donne un message général : « La demande a été refusée par le serveur. »

@@ -18,7 +18,8 @@ class Tache(Base):
         CheckConstraint("etat IN ('a_faire', 'en_cours', 'terminee')", name="ck_tache_etat"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    # Pas d'index=True : la clé primaire a déjà son propre index (tache_pkey)
+    id: Mapped[int] = mapped_column(primary_key=True)
     titre: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(String)
     etat: Mapped[str] = mapped_column(String)

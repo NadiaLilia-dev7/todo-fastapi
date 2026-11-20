@@ -146,7 +146,7 @@ Chaque module qui écrit des journaux a son propre `logger = logging.getLogger(_
 | Nom | Type | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `Tache` | classe (modèle SQLAlchemy) | `app/crud/tache.py`, `alembic/env.py` | Représente une ligne de la table `tache`. SQLAlchemy ne sait enregistrer que des objets de ce type. L'import dans `env.py` est indispensable : sans lui, Alembic ne voit pas la table. |
-| colonnes de `Tache` | `Mapped[...]` | `app/crud/tache.py` | `titre`, `etat` : `Mapped[str]` (NOT NULL) ; `description` : `Mapped[str | None]` (NULL accepté) ; `date_echeance` : `Mapped[date]` ; `date_creation`, `date_maj` : `mapped_column(DateTime(timezone=True))`, des instants en UTC. Ce `timezone=True` est explicite : `Mapped[datetime]` seul donnerait un timestamp *without* time zone, sans prévenir. |
+| colonnes de `Tache` | `Mapped[...]` | `app/crud/tache.py` | `id` : clé primaire, sans `index=True` (la clé primaire a déjà son index, `tache_pkey`) ; `titre`, `etat` : `Mapped[str]` (NOT NULL) ; `description` : `Mapped[str | None]` (NULL accepté) ; `date_echeance` : `Mapped[date]` ; `date_creation`, `date_maj` : `mapped_column(DateTime(timezone=True))`, des instants en UTC. Ce `timezone=True` est explicite : `Mapped[datetime]` seul donnerait un timestamp *without* time zone, sans prévenir. |
 | `ck_tache_etat` | contrainte CHECK | base PostgreSQL | La base refuse tout état autre que `a_faire`, `en_cours`, `terminee`, même si on écrit en SQL sans passer par l'API. |
 
 ✅ **Style SQLAlchemy 2.** `Base` hérite de `DeclarativeBase`, et chaque colonne est déclarée avec `Mapped` et `mapped_column`. L'acceptation de `NULL` découle du type : `Mapped[str]` donne une colonne `NOT NULL`, `Mapped[str | None]` une colonne qui accepte `NULL`. Seule la description est facultative.
@@ -156,8 +156,8 @@ Chaque module qui écrit des journaux a son propre `logger = logging.getLogger(_
 | Nom | Défini dans | Utilisé dans | Pourquoi il existe |
 |---|---|---|---|
 | `Etat` | `tache.py` | champ `etat` de tous les schémas | Les codes `"a_faire"`, `"en_cours"`, `"terminee"`, écrits une seule fois. Le front les traduit en libellés (« À faire »…). |
-| `TacheCreation` | `tache.py` | `app/crud/tache.py` (type de `nouvelle_tache`), `app/api/taches.py` (route POST) | Vérifie le JSON reçu pour créer une tâche : `titre`, `description` (facultative), `etat`, `date_echeance`. Les dates de création et de modification n'y figurent pas : c'est `crud` qui les écrit, et un client qui les enverrait serait ignoré. |
-| `TacheMiseAJour` | `tache.py` | `app/crud/tache.py` (type de `tache_modifiee`), `app/api/taches.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche : les mêmes champs. `date_maj` est écrite par `crud`, `date_creation` ne change jamais. |
+| `TacheCreation` | `tache.py` | `app/crud/tache.py` (type de `nouvelle_tache`), `app/api/taches.py` (route POST) | Vérifie le JSON reçu pour créer une tâche : `titre`, `description` (facultative), `etat`, `date_echeance`. Les dates de création et de modification n'y figurent pas : c'est `crud` qui les écrit. `extra="forbid"` : tout champ inconnu est refusé (`422`, type `extra_forbidden`), qu'il s'agisse d'une date envoyée par le client ou d'une faute de nom (`Description`) ; sans ça, la donnée serait perdue sans aucune erreur. |
+| `TacheMiseAJour` | `tache.py` | `app/crud/tache.py` (type de `tache_modifiee`), `app/api/taches.py` (route PUT) | Vérifie le JSON reçu pour modifier une tâche : les mêmes champs. `date_maj` est écrite par `crud`, `date_creation` ne change jamais. Comme pour la création, un champ inconnu est refusé (`extra="forbid"`). |
 | `TacheLecture` | `tache.py` | `response_model` de chaque route de `app/api/taches.py` | Décrit exactement le JSON renvoyé : `id`, `titre`, `description`, `etat`, `date_echeance`, `date_creation`, `date_maj`, ni plus ni moins. `model_config = ConfigDict(from_attributes=True)` : Pydantic lit les attributs de l'objet SQLAlchemy `Tache` que renvoie `crud`. Les horodatages sortent au format `2026-11-16T00:00:00Z`. |
 | schéma de modification partielle | à créer | route PATCH | ⏳ Les mêmes champs que `TacheMiseAJour`, tous facultatifs mais jamais nuls (sauf `description`) ; `crud` ne modifie que ceux qui ont été envoyés. Voir les deux pièges ci-dessous. |
 
@@ -182,7 +182,7 @@ Chaque module qui écrit des journaux a son propre `logger = logging.getLogger(_
 | Fonction | Appelée par | Ce qu'elle fait | État |
 |---|---|---|---|
 | `creer_tache(nouvelle_tache, db)` | route `creer_tache` | Copie `nouvelle_tache` dans un objet `Tache`, `add`, `commit`, `refresh` (pour récupérer l'`id`), renvoie la tâche. En cas d'erreur : journal ERROR avec la trace (`logger.exception`), `rollback`, puis `raise`. Écrit elle-même `date_creation` et `date_maj`, avec la même valeur `datetime.now(timezone.utc)`. | ✅ |
-| `lister_taches(db)` | route `lister_taches` | `db.query(Tache).order_by(Tache.id).all()` : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. ⏳ Recevra les filtres `terminee`, `date_echeance_min`, `date_echeance_max` et triera par `date_echeance` puis `id`. | ✅ |
+| `lister_taches(db)` | route `lister_taches` | `db.scalars(select(Tache).order_by(Tache.id)).all()`, au style SQLAlchemy 2 : toutes les lignes, triées par `id` (sans tri, PostgreSQL ne garantit aucun ordre). Lecture seule : ni `commit`, ni `refresh`, ni `rollback`. ⏳ Recevra les filtres `terminee`, `date_echeance_min`, `date_echeance_max` et triera par `date_echeance` puis `id`. | ✅ |
 | `lire_tache(tache_id, db)` | route `lire_tache` | `db.get(Tache, tache_id)` : renvoie la tâche, ou `None` si elle n'existe pas. C'est la route qui transforme ce `None` en réponse `404` : `crud` ne connaît pas HTTP. | ✅ |
 | `modifier_tache(tache_id, tache_modifiee, db)` | route `modifier_tache` | Retrouve la ligne existante avec `db.get(Tache, tache_id)` (renvoie `None` si elle n'existe pas, et la route répond `404`), remplace ses valeurs par celles de `tache_modifiee` (sans toucher `date_creation`), puis `commit` : SQLAlchemy envoie un `UPDATE`. Pas de `add` : l'objet vient déjà de la base. En cas d'erreur : journal ERROR avec la trace, `rollback`, puis `raise`. Écrit elle-même `date_maj`, avec `datetime.now(timezone.utc)`. | ✅ |
 | `supprimer_tache(tache_id, db)` | route `supprimer_tache` | `db.get` pour retrouver la tâche (`None` si elle n'existe pas), `db.delete` la met en attente de suppression, `commit` envoie le `DELETE`. Sans `commit`, rien ne serait supprimé alors que l'API répondrait 200. En cas d'erreur : journal ERROR avec la trace, `rollback`, puis `raise`. | ✅ |
@@ -192,7 +192,7 @@ Chaque module qui écrit des journaux a son propre `logger = logging.getLogger(_
 
 | Nom | Appelé par | Pourquoi il existe |
 |---|---|---|
-| `app` | **uvicorn** (`uvicorn app.main:app`), les tests (`TestClient(app)`) | L'application FastAPI. `main.py` ne fait que l'assembler : il la crée, puis branche les routeurs avec `app.include_router(...)`. |
+| `app` | **uvicorn** (`uvicorn app.main:app`), les tests (`TestClient(app)`) | L'application FastAPI. `main.py` ne fait que l'assembler : il la crée, puis branche les routeurs avec `app.include_router(...)`. Sa `DESCRIPTION` (affichée en haut de `/docs`) est écrite sans indentation : en Markdown, une ligne qui commence par 4 espaces ou plus s'affiche comme du code. |
 
 ### `app/api/` : les routes
 
@@ -279,6 +279,7 @@ alembic current                                                  # affiche la mi
 |---|---|
 | `658d76614555_creation_table_tache` | Crée la table `tache` (7 colonnes) et l'index `ix_tache_id` |
 | `0ee3d06440b5_contrat_dates_utc_codes_etat_colonnes_` | Écrite à la main (autogenerate ne sait ni renommer une colonne, ni convertir des données). **1.** Vérifie que les lignes existantes n'ont ni titre, ni état, ni date vide, et que leurs états sont connus ; sinon elle s'arrête sans rien modifier. **2.** Renomme `dateEch`, `dateCre`, `dateMaj` en `date_echeance`, `date_creation`, `date_maj`, avec `op.alter_column(..., new_column_name=...)`, qui garde les données. **3.** Convertit `date_creation` et `date_maj` en `timestamp with time zone` : `postgresql_using="date_creation::timestamp AT TIME ZONE 'UTC'"` donne minuit UTC du jour enregistré. Sans `AT TIME ZONE 'UTC'`, PostgreSQL utiliserait le fuseau du serveur (un test le vérifie avec Auckland, UTC+13). **4.** Remplace les libellés d'état par les codes `a_faire`, `en_cours`, `terminee`. **5.** Passe `titre`, `etat` et les trois dates en `NOT NULL` ; `description` reste facultative. **6.** Ajoute la contrainte `ck_tache_etat`. `downgrade` fait exactement l'inverse. |
+| `1a80f926e43c_suppression_index_en_double_sur_la_cle_` | Supprime l'index `ix_tache_id`, qui doublait celui de la clé primaire (`tache_pkey`) : PostgreSQL mettait à jour deux index à chaque écriture, pour rien. Aucune donnée n'est touchée ; `downgrade` recrée l'index. |
 
 Une migration déjà appliquée ne se modifie plus : on en crée une nouvelle.
 
@@ -355,7 +356,7 @@ Les tests tournent dans le venv, sur le serveur PostgreSQL du conteneur `db`, qu
 ```bash
 # depuis todo_fastapi/backend/, venv activé
 pip install -r requirements-dev.txt   # une seule fois : pytest et httpx2
-pytest                                # tous les tests : « 24 passed », sans avertissement
+pytest                                # tous les tests : « 27 passed », sans avertissement
 pytest -v                             # le détail, test par test
 ```
 
@@ -434,6 +435,7 @@ Deux règles valent pour toutes les étapes :
 - [x] **4.5** Types de retour (les routes de tâches à la 4.7, avec `response_model`) ; journaux configurés une fois au démarrage (`app/core/journaux.py`), un `logger` par module, `logger.exception` avant le `rollback` ; valeurs SQL cachées (`hide_parameters`) ; fonctions renommées en snake_case (`lister_taches`, `lire_tache`, `creer_tache`, `modifier_tache`, `supprimer_tache`, `accueil`) ; test d'une panne de base simulée. → commit « Qualité : types de retour et journaux »
 - [x] **4.6** Contrat des données, **une seule migration Alembic** (`0ee3d06440b5`, écrite à la main) : modèle réécrit en SQLAlchemy 2 ; colonnes en snake_case (`date_echeance`, `date_creation`, `date_maj`, aussi dans le code et le JSON) ; `date_creation` et `date_maj` en `timestamp with time zone`, écrites par `crud` en UTC et retirées des schémas d'entrée ; état en codes stables (`a_faire`, `en_cours`, `terminee`) avec contrainte CHECK ; description facultative ; autres colonnes en `NOT NULL` ; tests de la migration avec données. Sauvegarde `pg_dump` faite avant. → commit « Contrat : dates UTC, description facultative, modèle SQLAlchemy 2 »
 - [x] **4.7** `Etat`, `TacheCreation`, `TacheMiseAJour` et `TacheLecture` dans `app/schemas/tache.py` ; `response_model` sur chaque route, `404` documenté ; tests de la forme exacte des réponses et du contrat OpenAPI. → commit « Schémas : Etat unique, response_model » → envoi
+- [x] **Finitions** : champs inconnus refusés (`extra="forbid"`) ; description de `/docs` sans indentation ; `lister_taches` au style SQLAlchemy 2 (`select`) ; index en double sur la clé primaire retiré (migration `1a80f926e43c`). → commit « Finitions de l'étape 4 »
 
 ### Étape 5 — Le front React
 
@@ -455,8 +457,9 @@ Deux règles valent pour toutes les étapes :
 **Produit :** une seule commande lance toute l'application, en développement comme en production.
 
 - [ ] **6.1** `frontend/.dockerignore` (exclut `.env` et `*.local`, mais pas `.env.production`) ; `frontend/Dockerfile` en deux cibles : dev (Vite sur `0.0.0.0`, `--strictPort`) et prod (`npm run build`, puis nginx en version fixée) ; `nginx.conf` (fichiers compilés, toute URL inconnue vers `index.html`, `/api/` relayé vers `api:8000` sans le préfixe). → commit « Docker : image du front et nginx »
-- [ ] **6.2** Compose : front de développement dans l'override (code monté, volume dédié à `node_modules`) ; `docker-compose.prod.yml` (nginx, uvicorn sans `--reload` avec `--root-path /api`, ports de l'API et de la base non publiés) ; `healthcheck` de l'API. → commit « Docker Compose : application complète, développement et production »
-- [ ] **6.3** Vérification : une commande lance tout, en dev et en prod ; rechargement de `/taches/en-retard` ; documentation sur `/api/docs`. → envoi
+- [ ] **6.2** Route `GET /sante`, qui vérifie la base (`SELECT 1`), et `healthcheck` du service `api` dans `docker-compose.yml` : nginx attend une API vraiment prête, pas seulement un conteneur démarré.
+- [ ] **6.3** Compose : front de développement dans l'override (code monté, volume dédié à `node_modules`) ; `docker-compose.prod.yml` (nginx, uvicorn sans `--reload` avec `--root-path /api`, ports de l'API et de la base non publiés). → commit « Docker Compose : application complète, développement et production »
+- [ ] **6.4** Vérification : une commande lance tout, en dev et en prod ; rechargement de `/taches/en-retard` ; documentation sur `/api/docs`. → envoi
 
 ### Étape 7 — Tests du front, README, publication
 

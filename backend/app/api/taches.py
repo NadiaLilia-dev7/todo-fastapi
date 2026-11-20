@@ -4,6 +4,8 @@ response_model décrit exactement le JSON renvoyé (TacheLecture) : FastAPI filt
 sur ces champs et les affiche dans /docs. Les fonctions renvoient des objets SQLAlchemy Tache,
 que Pydantic lit grâce à from_attributes.
 """
+from collections.abc import Sequence
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -22,7 +24,7 @@ TACHE_INTROUVABLE = {404: {"description": "Tâche introuvable"}}
 @router.get("/", status_code=200, response_model=list[TacheLecture],
             summary="Récupérer toutes les tâches",
             description="Toutes les tâches de la BDD se retrouvent dans un JSON")
-def lister_taches(db: Session = Depends(get_db)) -> list[Tache]:
+def lister_taches(db: Session = Depends(get_db)) -> Sequence[Tache]:
     return crud.tache.lister_taches(db)
 
 

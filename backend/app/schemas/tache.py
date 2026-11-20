@@ -16,6 +16,10 @@ class Etat(str, Enum):
 class TacheCreation(BaseModel):
     """Le JSON accepté pour créer une tâche. Les dates de création et de modification sont écrites par le serveur."""
 
+    # Un champ inconnu (une faute de frappe comme « Description ») est refusé avec un 422,
+    # au lieu d'être ignoré : sans ça, la donnée serait perdue sans aucune erreur.
+    model_config = ConfigDict(extra="forbid")
+
     titre: str = Field(min_length=1)
     # Facultative : null est accepté, la chaîne vide est refusée (une seule façon de dire « pas de description »)
     description: str | None = Field(default=None, min_length=1)
@@ -25,6 +29,10 @@ class TacheCreation(BaseModel):
 
 class TacheMiseAJour(BaseModel):
     """Le JSON accepté pour modifier une tâche. La date de modification est écrite par le serveur."""
+
+    # Un champ inconnu (une faute de frappe comme « Description ») est refusé avec un 422,
+    # au lieu d'être ignoré : sans ça, la donnée serait perdue sans aucune erreur.
+    model_config = ConfigDict(extra="forbid")
 
     titre: str = Field(min_length=1)
     description: str | None = Field(default=None, min_length=1)

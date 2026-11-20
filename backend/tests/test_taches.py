@@ -56,9 +56,21 @@ def test_les_horodatages_du_json_portent_leur_decalage(client: TestClient) -> No
 
 
 def test_le_client_ne_peut_pas_imposer_les_dates_du_serveur(client: TestClient) -> None:
-    tache = creer(client, date_creation="2001-01-01T00:00:00+00:00", date_maj="2001-01-01T00:00:00+00:00")
-    assert instant_utc(tache["date_creation"]).year == datetime.now(timezone.utc).year
-    assert instant_utc(tache["date_maj"]).year == datetime.now(timezone.utc).year
+    for champ in ("date_creation", "date_maj"):
+        reponse = client.post("/taches/", json={**TACHE, champ: "2001-01-01T00:00:00+00:00"})
+        assert reponse.status_code == 422, champ
+        assert reponse.json()["detail"][0]["type"] == "extra_forbidden"
+
+
+def test_un_champ_inconnu_est_refuse_au_lieu_d_etre_ignore(client: TestClient) -> None:
+    """Une faute de nom de champ (« Description ») ne doit pas faire perdre la donnée sans erreur."""
+    sans_description = {k: v for k, v in TACHE.items() if k != "description"}
+    reponse = client.post("/taches/", json={**sans_description, "Description": "perdue"})
+    assert reponse.status_code == 422
+    assert reponse.json()["detail"][0]["type"] == "extra_forbidden"
+    tache = creer(client)
+    reponse = client.put(f"/taches/{tache['id']}", json={**TACHE, "Description": "perdue"})
+    assert reponse.status_code == 422
 
 
 def test_la_description_est_facultative(client: TestClient) -> None:
@@ -170,3 +182,10 @@ def test_le_contrat_openapi_decrit_chaque_reponse(client: TestClient) -> None:
     for methode in ("get", "put", "delete"):
         assert "404" in chemins["/taches/{tache_id}"][methode]["responses"]
     assert set(contrat["components"]["schemas"]["TacheLecture"]["properties"]) == CHAMPS_TACHE
+
+
+def test_la_description_de_l_api_n_est_pas_indentee(client: TestClient) -> None:
+    """En Markdown, une ligne qui commence par 4 espaces s'affiche comme du code dans /docs."""
+    description = client.get("/openapi.json").json()["info"]["description"]
+    assert "- Lister les tâches" in description.splitlines()
+    assert not any(ligne.startswith("    ") for ligne in description.splitlines())
