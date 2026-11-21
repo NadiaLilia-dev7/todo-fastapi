@@ -16,7 +16,7 @@ Légende des états : ✅ fait et utilisé · ⏳ prévu, pas encore branché
 
 **Utilisateurs.** Une personne qui gère ses propres tâches. La première version n'a ni comptes ni partage : l'API n'a pas d'authentification, l'application est donc prévue pour tourner en local, pour un seul utilisateur. Elle ne doit pas être exposée sur Internet telle quelle.
 
-**Ce que le projet montre.** Une application complète, de l'interface à la base : React (Vite, React Router) pour l'interface, FastAPI pour l'API, PostgreSQL pour les données, et Docker Compose pour lancer l'ensemble en une commande.
+**Ce que le projet montre.** Une application complète, de l'interface à la base : React et TypeScript (Vite, React Router) pour l'interface, FastAPI pour l'API, PostgreSQL pour les données, et Docker Compose pour lancer l'ensemble en une commande.
 
 **Identité.** La disposition de la page Tâches s'inspire des applications de gestion de tâches du marché (barre latérale de vues, liste, case à cocher). Le nom et les couleurs sont propres au projet. L'application s'appelle **« Hype Motiv »** (nom technique : `hype-motiv`). Il n'y a pas de logo dessiné : le nom, écrit dans la police de l'application, sert de logo dans la Navbar. L'icône de l'onglet est un « H ».
 
@@ -94,10 +94,10 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **La vue dans l'URL** (`/taches/en-retard`) plutôt que dans un `useState` | La vue affichée est une information que l'utilisateur doit pouvoir retrouver, mettre en favori ou partager. | Après un rechargement, on revient toujours sur Aujourd'hui. |
 | **CSS Modules** (`LigneTache.module.css`) | Vite rend chaque nom de classe unique : la classe `.titre` de `LigneTache` ne peut pas modifier la classe `.titre` du `Hero`. Rien à installer, c'est intégré à Vite. | Un seul espace de noms pour tout le CSS : deux composants qui utilisent le même nom de classe se cassent mutuellement. |
 | **Variables CSS nommées par leur rôle** (`--couleur-texte`, pas `--bleu`), dans un seul fichier (`theme.css`) | Changer de thème revient à redéfinir les valeurs ; les composants n'ont pas à savoir quel thème est actif. | Les couleurs seraient recopiées dans chaque fichier et le thème jour demanderait de modifier tous les composants. |
-| **`services/api.js`**, le seul fichier qui parle au serveur | Même rôle que `app/crud/` côté Python : l'adresse de l'API, l'envoi du JSON et la traduction des erreurs sont écrits une seule fois. | Des `fetch` dans chaque composant, une gestion d'erreurs recopiée (et oubliée par endroits), et une route renommée qu'il faut chercher partout. |
+| **`services/api.ts`**, le seul fichier qui parle au serveur | Même rôle que `app/crud/` côté Python : l'adresse de l'API, l'envoi du JSON et la traduction des erreurs sont écrits une seule fois. | Des `fetch` dans chaque composant, une gestion d'erreurs recopiée (et oubliée par endroits), et une route renommée qu'il faut chercher partout. |
 | **L'adresse de l'API dans les fichiers d'environnement** (`VITE_API_URL`) | L'adresse change entre le développement (`http://localhost:8000`) et la production (`/api`). Détail en section 8. | Il faudrait modifier le code pour chaque environnement. |
-| **Un hook `useTaches`** qui regroupe la logique des tâches | Le chargement, les erreurs et les mises à jour de la liste et des compteurs sont au même endroit, hors de l'affichage. La page `Taches.jsx` reste courte et lisible. | `Taches.jsx` mélangerait affichage, appels à l'API et gestion d'erreurs sur des centaines de lignes. |
-| **Les composants reçoivent des données et des fonctions par leurs props** ; seule la page `Taches.jsx` (par `useTaches`) modifie les données | Il n'y a qu'un endroit où les données changent : pour comprendre un comportement, on sait où chercher. Les composants sont réutilisables et faciles à tester. | Chaque composant chargerait et modifierait ses propres données, avec des listes qui se contredisent. |
+| **Un hook `useTaches`** qui regroupe la logique des tâches | Le chargement, les erreurs et les mises à jour de la liste et des compteurs sont au même endroit, hors de l'affichage. La page `Taches.tsx` reste courte et lisible. | `Taches.tsx` mélangerait affichage, appels à l'API et gestion d'erreurs sur des centaines de lignes. |
+| **Les composants reçoivent des données et des fonctions par leurs props** ; seule la page `Taches.tsx` (par `useTaches`) modifie les données | Il n'y a qu'un endroit où les données changent : pour comprendre un comportement, on sait où chercher. Les composants sont réutilisables et faciles à tester. | Chaque composant chargerait et modifierait ses propres données, avec des listes qui se contredisent. |
 | **Instants en UTC, échéance sans fuseau, conversion à l'affichage** | Une heure UTC désigne un seul instant, sans heure d'été ni d'hiver ; seul le navigateur, qui connaît le fuseau de l'utilisateur, la convertit pour l'afficher. L'échéance est un jour du calendrier, identique partout. Règles complètes : ARCHITECTURE.md, section 7. | Des heures décalées d'une ou deux heures selon la saison ou le pays, et des échéances affichées la veille sur le continent américain. |
 | **Dates de création et de modification écrites uniquement par le serveur** | Le front n'envoie que `titre`, `description`, `etat` et `date_echeance`. Le serveur est la seule horloge de référence, et personne ne peut envoyer une fausse date. | N'importe quel client pourrait envoyer `"date_creation": "2001-01-01"` et l'API l'enregistrerait. |
 | **Filtrage par l'API, avec la date envoyée par le navigateur** (`date_echeance_min`, `date_echeance_max`, `date_ref`) | Le conteneur de l'API est réglé sur l'heure UTC. À 0 h 30 à Paris, il est encore 23 h 30 la veille en UTC : si le serveur décidait seul de la date du jour, la vue Aujourd'hui afficherait les tâches de la veille pendant une à deux heures. L'API reçoit donc des dates explicites, et c'est le navigateur qui sait quel jour on est pour l'utilisateur. | Des vues fausses autour de minuit ; ou bien tout télécharger pour filtrer dans le navigateur, ce qui ne tient plus quand il y a beaucoup de tâches. |
@@ -111,9 +111,10 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **Annulation des requêtes dépassées** (`AbortController`), combinée au délai maximal de 10 s | Si on clique sur Aujourd'hui puis tout de suite sur En retard, la réponse lente d'Aujourd'hui est annulée. Une annulation voulue n'est jamais une erreur : seul le délai dépassé en est une. | Cette réponse arriverait en dernier et afficherait les tâches d'Aujourd'hui sous le titre « En retard » ; ou bien chaque changement de vue afficherait « Impossible de joindre le serveur ». |
 | **Messages d'erreur écrits par le front, jamais ceux de l'API** | Les messages de validation de Pydantic sont en anglais et techniques (« String should have at least 1 character »). Le front les traduit à partir de leur code `type`, qui est stable, alors que le texte `msg` peut changer d'une version de Pydantic à l'autre. | Des messages en anglais à l'écran, et une traduction qui casse à la prochaine mise à jour. |
 | **Codes stables dans l'API, libellés dans le front** (`"a_faire"` envoyé, « À faire » affiché) | L'API et la base n'échangent que des codes sans espace, sans majuscule ni accent (`a_faire`, `en_cours`, `terminee`) ; la base refuse toute autre valeur. Le front les traduit en français correct, sans toucher au contrat de l'API. | Des libellés en base (« A faire », « En Cours ») avec leurs incohérences, à recopier exactement dans chaque requête et chaque filtre. |
-| **ESLint** (fourni avec le modèle Vite) | Signale les variables inutilisées, les imports manquants et les oublis dans les dépendances de `useEffect`, avant même d'ouvrir le navigateur. | Ces erreurs ne se voient qu'à l'exécution, parfois longtemps après. |
+| **ESLint** avec `typescript-eslint` | Signale les variables inutilisées, les imports manquants et les oublis dans les dépendances de `useEffect`, et refuse `any` et `@ts-ignore`, avant même d'ouvrir le navigateur. | Ces erreurs ne se voient qu'à l'exécution, parfois longtemps après. |
 | **En production, nginx sert le front et relaie `/api` vers l'API** | Le navigateur ne connaît qu'une seule adresse : pas de CORS en production, l'API n'a pas besoin d'être exposée directement, et le même build fonctionne quel que soit le serveur. | Il faudrait publier le port de l'API et figer son adresse dans le build. |
-| **Pas de TypeScript, de bibliothèque CSS ni de gestionnaire d'état** | Choix de pile : React et JavaScript. À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
+| **TypeScript en mode strict** (version 5.9.3) | Les fautes de nom, les types incorrects et les valeurs `null` oubliées sont signalés avant d'ouvrir le navigateur. `npm run build` lance `tsc -b` avant Vite, car Vite retire les types sans les vérifier. La version 7 n'est pas compatible avec `typescript-eslint` 8.73.0. | Une faute comme `tache.titer` ne se voit qu'à l'exécution, par un affichage vide. |
+| **Pas de bibliothèque CSS ni de gestionnaire d'état** | À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
 | **Description facultative** (décision de Nadia) | Obliger à écrire une description pour « Acheter du pain » freine la saisie. Le front envoie `null` quand le champ est vide ; l'API accepte `null` mais refuse la chaîne vide `""`, pour qu'une tâche sans description soit toujours enregistrée de la même façon (`NULL`). En base, la colonne reste nullable (`Mapped[str | None]`), dans la migration qui réécrit le modèle et passe les autres colonnes en `NOT NULL` (ARCHITECTURE.md, étape 4.6). | Le formulaire bloquerait tant que la description est vide ; ou bien la base mélangerait `""` et `NULL` pour dire la même chose, et chaque filtre devrait tester les deux. |
 
 ---
@@ -133,65 +134,71 @@ frontend/
 ├── node_modules/         bibliothèques installées par npm install (jamais dans Git)
 ├── dist/                 le site compilé par npm run build (jamais dans Git)
 ├── index.html            la page unique ; contient le script qui applique le thème avant l'affichage
-├── package.json          dépendances et scripts : dev, build, lint, preview
+├── package.json          dépendances et scripts : dev, build (tsc -b puis vite build), lint, preview
 ├── package-lock.json     versions exactes installées (dans Git : même installation partout)
-├── vite.config.js        réglages de Vite
-├── eslint.config.js      règles ESLint (fourni par le modèle Vite)
+├── vite.config.ts        réglages de Vite
+├── tsconfig.json         point de départ de tsc -b : renvoie vers les deux fichiers suivants
+├── tsconfig.app.json     règles TypeScript du code du navigateur (src/)
+├── tsconfig.node.json    règles TypeScript de vite.config.ts (Node)
+├── eslint.config.js      règles ESLint des fichiers .ts et .tsx, avec typescript-eslint
 ├── Dockerfile            ⏳ deux cibles : dev (serveur Vite) et prod (nginx)
 ├── .dockerignore         ⏳ exclut node_modules/, dist/, .env et *.local — mais PAS .env.production
 ├── nginx.conf            ⏳ prod : sert dist/ et relaie /api vers le service api
 ├── public/               fichiers copiés tels quels
 │   └── favicon.svg       l'icône de l'onglet : un « H » jaune sur fond violet
 └── src/
-    ├── main.jsx          point d'entrée : démarre React, charge theme.css et global.css, active le routeur
-    ├── App.jsx           UNIQUEMENT de l'assemblage : Navbar + routes
+    ├── main.tsx          point d'entrée : démarre React, charge theme.css et global.css, active le routeur
+    ├── App.tsx           UNIQUEMENT de l'assemblage : Navbar + routes
+    ├── vite-env.d.ts     types de import.meta.env : déclare VITE_API_URL
     ├── assets/           images éventuelles (la police vient de npm, voir section 7.4)
     ├── styles/
     │   ├── theme.css     variables : couleurs des deux thèmes, polices, tailles, espacements
     │   └── global.css    règles communes : fond, texte, liens, boutons, focus
     ├── services/
-    │   ├── api.js        TOUS les appels à l'API (équivalent de crud/ côté Python)
-    │   └── erreurs.js    ErreurApi et traduction des erreurs de l'API en messages français
+    │   ├── api.ts        TOUS les appels à l'API (équivalent de crud/ côté Python)
+    │   └── erreurs.ts    ErreurApi et traduction des erreurs de l'API en messages français
     ├── hooks/
-    │   ├── useTaches.js  liste et compteurs d'une vue : chargement, erreurs, ajouter, modifier, cocher, supprimer
-    │   └── useTheme.js   thème actif, bascule, mémorisation
+    │   ├── useTaches.ts  liste et compteurs d'une vue : chargement, erreurs, ajouter, modifier, cocher, supprimer
+    │   └── useTheme.ts   thème actif, bascule, mémorisation
     ├── utils/
-    │   └── dates.js      dates à l'heure locale : aujourd'hui, décalage d'un jour, affichage en français
+    │   └── dates.ts      dates à l'heure locale : aujourd'hui, décalage d'un jour, affichage en français
     ├── constants/
-    │   ├── etats.js      les trois valeurs exactes de l'API et leurs libellés affichés
-    │   └── vues.js       les quatre vues : URL, libellé, filtres envoyés à l'API, message si vide
-    ├── components/       un dossier par composant : Composant.jsx + Composant.module.css
+    │   ├── etats.ts      les trois valeurs exactes de l'API et leurs libellés affichés
+    │   └── vues.ts       les quatre vues : URL, libellé, filtres envoyés à l'API, message si vide
+    ├── components/       un dossier par composant : Composant.tsx + Composant.module.css
     │   ├── Navbar/  BoutonTheme/  Hero/  Sidebar/
     │   ├── ListeTaches/  LigneTache/  FormulaireTache/  Dialogue/
     └── pages/
-        ├── Accueil.jsx           Hero + présentation
-        ├── Taches.jsx            Sidebar + ListeTaches + dialogues
-        └── PageIntrouvable.jsx   URL inconnue
+        ├── Accueil.tsx           Hero + présentation
+        ├── Taches.tsx            Sidebar + ListeTaches + dialogues
+        └── PageIntrouvable.tsx   URL inconnue
 ```
 
 **Ce qui a été ajouté à l'arborescence de départ, et pourquoi :**
 
 - `hooks/` : pour sortir la logique (`useTaches`, `useTheme`) des composants, qui ne font plus qu'afficher.
-- `services/erreurs.js` : `api.js` envoie les requêtes ; `erreurs.js` transforme les réponses en erreur en messages pour l'utilisateur. Deux responsabilités, deux fichiers.
-- `utils/dates.js` : les dates sont le piège principal de cette application (voir sections 2.6 et 4.4) et doivent être traitées à un seul endroit.
-- `constants/` : les valeurs d'état et la définition des vues servent à plusieurs fichiers ; écrites une seule fois, elles ne peuvent pas diverger. Ajouter une vue revient à ajouter une entrée dans `vues.js`.
+- `services/erreurs.ts` : `api.ts` envoie les requêtes ; `erreurs.ts` transforme les réponses en erreur en messages pour l'utilisateur. Deux responsabilités, deux fichiers.
+- `utils/dates.ts` : les dates sont le piège principal de cette application (voir sections 2.6 et 4.4) et doivent être traitées à un seul endroit.
+- `constants/` : les valeurs d'état et la définition des vues servent à plusieurs fichiers ; écrites une seule fois, elles ne peuvent pas diverger. Ajouter une vue revient à ajouter une entrée dans `vues.ts`.
 - `.env.production` : voir section 8.
 - `.npmrc` : sans lui, `npm install` écrit `"^19.3.1"` dans `package.json`, ce qui autorise npm à installer plus tard une version plus récente. Avec `save-exact=true`, il écrit `"19.3.1"` : tout le monde installe la même version.
 - `.nvmrc` : la version de Node est écrite dans le projet. Sur une autre machine, `nvm install`, lancé sans numéro dans `frontend/`, lit ce fichier, installe cette version et l'active.
+- `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` : le code de `src/` tourne dans le navigateur et `vite.config.ts` dans Node. Deux configurations séparent leurs types : `process.env` est refusé dans `src/`, et `document` dans `vite.config.ts`.
+- `src/vite-env.d.ts` : déclare `VITE_API_URL`. Avec `strictImportMetaEnv`, une faute comme `VITE_API_UR` est refusée à la vérification des types.
 - `BoutonTheme/` : la bascule de thème a sa propre logique et ses propres règles d'accessibilité ; la Navbar ne fait que la placer.
 - `Dialogue/` : le formulaire et la confirmation de suppression utilisent la même fenêtre `<dialog>`.
-- `PageIntrouvable.jsx` : une URL inconnue doit afficher un message, pas une page blanche.
+- `PageIntrouvable.tsx` : une URL inconnue doit afficher un message, pas une page blanche.
 
 ### 4.2 Le point de départ, et comment suivre le fil
 
-**Tout part de `index.html`**, qui charge `src/main.jsx`. `main.jsx` démarre React et affiche `App.jsx`. `App.jsx` décide quelle page afficher selon l'URL.
+**Tout part de `index.html`**, qui charge `src/main.tsx`. `main.tsx` démarre React et affiche `App.tsx`. `App.tsx` décide quelle page afficher selon l'URL.
 
 Pour comprendre un écran, on suit toujours le même chemin :
 
-1. `App.jsx` : quelle route affiche quelle page ;
-2. la page (`pages/Taches.jsx`) : quelles données elle demande, quelles actions elle passe aux composants ;
-3. `hooks/useTaches.js` : comment les données sont chargées et modifiées ;
-4. `services/api.js` : quelle route de l'API est appelée ;
+1. `App.tsx` : quelle route affiche quelle page ;
+2. la page (`pages/Taches.tsx`) : quelles données elle demande, quelles actions elle passe aux composants ;
+3. `hooks/useTaches.ts` : comment les données sont chargées et modifiées ;
+4. `services/api.ts` : quelle route de l'API est appelée ;
 5. [ARCHITECTURE.md](ARCHITECTURE.md) : ce que fait l'API ensuite.
 
 Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fichier où il est défini, et **Alt+←** ramène à l'endroit précédent.
@@ -200,32 +207,32 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 | Nom | Défini dans | Utilisé par | Rôle | Données reçues (props) | Appels à l'API | État |
 |---|---|---|---|---|---|---|
-| `App` | `src/App.jsx` | `main.jsx` | Place la Navbar et la zone `<main>`, déclare les routes | — | aucun | ⏳ |
-| `Accueil` | `pages/Accueil.jsx` | `App.jsx`, route `/` | Hero et présentation | — | aucun | ⏳ |
-| `Taches` | `pages/Taches.jsx` | `App.jsx`, route `/taches/:vue` | Lit la vue dans l'URL, appelle `useTaches`, ouvre et ferme le formulaire et la confirmation, gère l'ouverture du menu sur téléphone | — (lit `:vue` avec `useParams`) | toutes, par `useTaches` | ⏳ |
-| `PageIntrouvable` | `pages/PageIntrouvable.jsx` | `App.jsx` (route `*`), `Taches.jsx` (vue inconnue) | Message et lien vers l'accueil | — | aucun | ⏳ |
-| `Navbar` | `components/Navbar/Navbar.jsx` | `App.jsx` | Lien d'évitement, nom « Hype Motiv » (qui sert de logo), liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
-| `BoutonTheme` | `components/BoutonTheme/BoutonTheme.jsx` | `Navbar` | Bascule jour / nuit | — (utilise `useTheme`) | aucun | ⏳ |
-| `Hero` | `components/Hero/Hero.jsx` | `Accueil` | Titre, phrase de présentation, bouton vers les tâches | — | aucun | ⏳ |
-| `Sidebar` | `components/Sidebar/Sidebar.jsx` | `Taches` | Liens des quatre vues avec leur compteur, bouton « Ajouter une tâche » ; panneau escamotable sur téléphone | `compteurs`, `ouverte`, `onFermer`, `onAjouter` | aucun | ⏳ |
-| `ListeTaches` | `components/ListeTaches/ListeTaches.jsx` | `Taches` | Affiche, selon le cas : chargement, erreur, liste vide ou liste de `LigneTache` | `taches`, `statut`, `erreur`, `vue`, `onCocher`, `onModifier`, `onSupprimer`, `onReessayer` | aucun | ⏳ |
-| `LigneTache` | `components/LigneTache/LigneTache.jsx` | `ListeTaches` | Une tâche : case à cocher, titre, description, échéance, état, boutons Modifier et Supprimer | `tache`, `onCocher`, `onModifier`, `onSupprimer` | aucun | ⏳ |
-| `FormulaireTache` | `components/FormulaireTache/FormulaireTache.jsx` | `Taches`, à l'intérieur d'un `Dialogue` | Ajout et modification : champs, validation, messages d'erreur, envoi ; en modification, affiche la date de création et de modification à l'heure locale | `tacheInitiale` (absente pour un ajout), `dateParDefaut`, `onEnregistrer`, `onAnnuler` | aucun directement : `onEnregistrer` vient de `useTaches` | ⏳ |
-| `Dialogue` | `components/Dialogue/Dialogue.jsx` | `Taches` | Enveloppe l'élément `<dialog>` : titre, fermeture par Échap, focus | `titre`, `ouvert`, `onFermer`, `children` | aucun | ⏳ |
+| `App` | `src/App.tsx` | `main.tsx` | Place la Navbar et la zone `<main>`, déclare les routes | — | aucun | ⏳ |
+| `Accueil` | `pages/Accueil.tsx` | `App.tsx`, route `/` | Hero et présentation | — | aucun | ⏳ |
+| `Taches` | `pages/Taches.tsx` | `App.tsx`, route `/taches/:vue` | Lit la vue dans l'URL, appelle `useTaches`, ouvre et ferme le formulaire et la confirmation, gère l'ouverture du menu sur téléphone | — (lit `:vue` avec `useParams`) | toutes, par `useTaches` | ⏳ |
+| `PageIntrouvable` | `pages/PageIntrouvable.tsx` | `App.tsx` (route `*`), `Taches.tsx` (vue inconnue) | Message et lien vers l'accueil | — | aucun | ⏳ |
+| `Navbar` | `components/Navbar/Navbar.tsx` | `App.tsx` | Lien d'évitement, nom « Hype Motiv » (qui sert de logo), liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
+| `BoutonTheme` | `components/BoutonTheme/BoutonTheme.tsx` | `Navbar` | Bascule jour / nuit | — (utilise `useTheme`) | aucun | ⏳ |
+| `Hero` | `components/Hero/Hero.tsx` | `Accueil` | Titre, phrase de présentation, bouton vers les tâches | — | aucun | ⏳ |
+| `Sidebar` | `components/Sidebar/Sidebar.tsx` | `Taches` | Liens des quatre vues avec leur compteur, bouton « Ajouter une tâche » ; panneau escamotable sur téléphone | `compteurs`, `ouverte`, `onFermer`, `onAjouter` | aucun | ⏳ |
+| `ListeTaches` | `components/ListeTaches/ListeTaches.tsx` | `Taches` | Affiche, selon le cas : chargement, erreur, liste vide ou liste de `LigneTache` | `taches`, `statut`, `erreur`, `vue`, `onCocher`, `onModifier`, `onSupprimer`, `onReessayer` | aucun | ⏳ |
+| `LigneTache` | `components/LigneTache/LigneTache.tsx` | `ListeTaches` | Une tâche : case à cocher, titre, description, échéance, état, boutons Modifier et Supprimer | `tache`, `onCocher`, `onModifier`, `onSupprimer` | aucun | ⏳ |
+| `FormulaireTache` | `components/FormulaireTache/FormulaireTache.tsx` | `Taches`, à l'intérieur d'un `Dialogue` | Ajout et modification : champs, validation, messages d'erreur, envoi ; en modification, affiche la date de création et de modification à l'heure locale | `tacheInitiale` (absente pour un ajout), `dateParDefaut`, `onEnregistrer`, `onAnnuler` | aucun directement : `onEnregistrer` vient de `useTaches` | ⏳ |
+| `Dialogue` | `components/Dialogue/Dialogue.tsx` | `Taches` | Enveloppe l'élément `<dialog>` : titre, fermeture par Échap, focus | `titre`, `ouvert`, `onFermer`, `children` | aucun | ⏳ |
 
 ### 4.4 Hooks, utilitaires et constantes
 
 | Nom | Défini dans | Utilisé par | Pourquoi il existe | État |
 |---|---|---|---|---|
-| `useTaches(vue)` | `hooks/useTaches.js` | `Taches.jsx` | Charge la liste de la vue et les compteurs, annule la requête précédente quand la vue change (et ignore cette annulation : ce n'est pas une erreur), et fournit `ajouter`, `modifier`, `cocher`, `supprimer`, `recharger`. Renvoie `taches`, `compteurs`, `statut` (`chargement`, `pret`, `erreur`), `erreur` et le dernier message à annoncer. | ⏳ |
-| `useTheme()` | `hooks/useTheme.js` | `BoutonTheme` | Lit le thème déjà appliqué par le script de `index.html`, le change, mémorise le choix et suit le réglage du système tant que l'utilisateur n'a rien choisi. | ⏳ |
-| `aujourdhui()`, `decalerJours()` | `utils/dates.js` | `useTaches`, `FormulaireTache` | La date du jour de l'utilisateur au format `AAAA-MM-JJ`, et « demain » ou « hier » pour les filtres. Deux pièges évités ici : `new Date().toISOString()` donne la date **UTC** (donc la veille ou le lendemain près de minuit), et ajouter 24 h en millisecondes donne une mauvaise date le jour du passage à l'heure d'hiver, qui dure 25 h. On décale donc le **jour du calendrier** (`new Date(annee, mois, jour + 1)`). | ⏳ |
-| `formaterEcheance()` | `utils/dates.js` | `LigneTache` | Affiche `date_echeance` (« 20 nov. 2026 »). La chaîne `"2026-11-20"` est découpée en année, mois et jour, et jamais passée à `new Date("2026-11-20")`, qui la lit comme minuit UTC et l'affiche le 19 sur le continent américain. | ⏳ |
-| `formaterHorodatage()` | `utils/dates.js` | `FormulaireTache` | Affiche `date_creation` et `date_maj` à l'heure locale (« 18 nov. 2026 à 22:30 ») avec `Intl.DateTimeFormat("fr-FR", …)`, **sans** option `timeZone` : le navigateur applique le fuseau de l'appareil et ses changements d'heure. | ⏳ |
-| `ETATS`, `LIBELLES_ETAT` | `constants/etats.js` | `FormulaireTache`, `LigneTache`, `useTaches` | Les valeurs exactes attendues par l'API (`"a_faire"`, `"en_cours"`, `"terminee"`) et leur libellé affiché, écrits une seule fois. Copie côté front de `Etat` (voir ARCHITECTURE.md). | ⏳ |
-| `VUES` | `constants/vues.js` | `Sidebar`, `Taches`, `useTaches` | Pour chaque vue : son adresse (`en-retard`), son libellé, les filtres envoyés à l'API (`terminee`, `date_echeance_min`, `date_echeance_max`), la date proposée par défaut et le message affiché si elle est vide. | ⏳ |
+| `useTaches(vue)` | `hooks/useTaches.ts` | `Taches.tsx` | Charge la liste de la vue et les compteurs, annule la requête précédente quand la vue change (et ignore cette annulation : ce n'est pas une erreur), et fournit `ajouter`, `modifier`, `cocher`, `supprimer`, `recharger`. Renvoie `taches`, `compteurs`, `statut` (`chargement`, `pret`, `erreur`), `erreur` et le dernier message à annoncer. | ⏳ |
+| `useTheme()` | `hooks/useTheme.ts` | `BoutonTheme` | Lit le thème déjà appliqué par le script de `index.html`, le change, mémorise le choix et suit le réglage du système tant que l'utilisateur n'a rien choisi. | ⏳ |
+| `aujourdhui()`, `decalerJours()` | `utils/dates.ts` | `useTaches`, `FormulaireTache` | La date du jour de l'utilisateur au format `AAAA-MM-JJ`, et « demain » ou « hier » pour les filtres. Deux pièges évités ici : `new Date().toISOString()` donne la date **UTC** (donc la veille ou le lendemain près de minuit), et ajouter 24 h en millisecondes donne une mauvaise date le jour du passage à l'heure d'hiver, qui dure 25 h. On décale donc le **jour du calendrier** (`new Date(annee, mois, jour + 1)`). | ⏳ |
+| `formaterEcheance()` | `utils/dates.ts` | `LigneTache` | Affiche `date_echeance` (« 20 nov. 2026 »). La chaîne `"2026-11-20"` est découpée en année, mois et jour, et jamais passée à `new Date("2026-11-20")`, qui la lit comme minuit UTC et l'affiche le 19 sur le continent américain. | ⏳ |
+| `formaterHorodatage()` | `utils/dates.ts` | `FormulaireTache` | Affiche `date_creation` et `date_maj` à l'heure locale (« 18 nov. 2026 à 22:30 ») avec `Intl.DateTimeFormat("fr-FR", …)`, **sans** option `timeZone` : le navigateur applique le fuseau de l'appareil et ses changements d'heure. | ⏳ |
+| `ETATS`, `LIBELLES_ETAT` | `constants/etats.ts` | `FormulaireTache`, `LigneTache`, `useTaches` | Les valeurs exactes attendues par l'API (`"a_faire"`, `"en_cours"`, `"terminee"`) et leur libellé affiché, écrits une seule fois. Copie côté front de `Etat` (voir ARCHITECTURE.md). | ⏳ |
+| `VUES` | `constants/vues.ts` | `Sidebar`, `Taches`, `useTaches` | Pour chaque vue : son adresse (`en-retard`), son libellé, les filtres envoyés à l'API (`terminee`, `date_echeance_min`, `date_echeance_max`), la date proposée par défaut et le message affiché si elle est vide. | ⏳ |
 
-### 4.5 `services/api.js` et `services/erreurs.js`
+### 4.5 `services/api.ts` et `services/erreurs.ts`
 
 **Ce que le front reçoit.** Une tâche a la forme décrite dans ARCHITECTURE.md : `{ id, titre, description, etat, date_echeance, date_creation, date_maj }`. `date_echeance` est une date de calendrier (`"2026-11-20"`) ; `date_creation` et `date_maj` sont des horodatages UTC au format ISO 8601, avec leur décalage (`"2026-11-16T00:00:00Z"` ; `Z` est l'écriture courte de `+00:00`). Les noms sont en snake_case, comme en base et dans le code Python : le front lit `tache.date_echeance`.
 
@@ -239,23 +246,23 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 
 | Fonction | Défini dans | Requête envoyée | Codes traités | Ce que reçoit l'appelant | État |
 |---|---|---|---|---|---|
-| `requete(chemin, options)` (interne, non exportée) | `api.js` | Toutes : ajoute `VITE_API_URL` devant le chemin, envoie et lit du JSON, combine annulation et délai de 10 s | `2xx` : renvoie le JSON. Tout autre code : lève une `ErreurApi`. Réseau coupé ou délai dépassé : `ErreurApi` avec le statut `0`. Annulation voulue : `AbortError` transmise sans transformation | — | ⏳ |
-| `ErreurApi` (classe) | `erreurs.js` | — | — | `statut` (code HTTP, ou `0` si l'API est injoignable), `message` en français pour l'utilisateur, `champs` (pour un `422` : un message français par champ, par exemple `{ titre: "Ce champ ne peut pas être vide." }`) | ⏳ |
-| `traduireErreurs422(detail)` | `erreurs.js` | — | `422` | les messages français par champ, à partir du `type` de chaque erreur Pydantic (table en section 6) | ⏳ |
-| `listerTaches(filtres, signal)` | `api.js` | `GET /taches/?terminee=…&date_echeance_min=…&date_echeance_max=…` | `200`, `0`, `5xx` | un tableau de tâches, trié | ⏳ filtres à créer côté API |
-| `compterTaches(date_ref, signal)` | `api.js` | `GET /taches/compteurs?date_ref=AAAA-MM-JJ` | `200`, `0`, `5xx` | `{ aujourdhui, prochainement, en_retard, terminees }` | ⏳ route à créer, déclarée **avant** `/taches/{tache_id}` |
-| `creerTache(donnees)` | `api.js` | `POST /taches/` avec `{ titre, description, etat, date_echeance }` | `201`, `422`, `0`, `5xx` | la tâche créée, avec son `id` et ses dates | ⏳ |
-| `modifierTache(id, donnees)` | `api.js` | `PUT /taches/{id}` avec `{ titre, description, etat, date_echeance }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ |
-| `changerEtat(id, etat)` | `api.js` | `PATCH /taches/{id}` avec `{ etat }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ route à créer |
-| `supprimerTache(id)` | `api.js` | `DELETE /taches/{id}` | `200`, `404`, `0`, `5xx` | la tâche supprimée | ⏳ |
+| `requete(chemin, options)` (interne, non exportée) | `api.ts` | Toutes : ajoute `VITE_API_URL` devant le chemin, envoie et lit du JSON, combine annulation et délai de 10 s | `2xx` : renvoie le JSON. Tout autre code : lève une `ErreurApi`. Réseau coupé ou délai dépassé : `ErreurApi` avec le statut `0`. Annulation voulue : `AbortError` transmise sans transformation | — | ⏳ |
+| `ErreurApi` (classe) | `erreurs.ts` | — | — | `statut` (code HTTP, ou `0` si l'API est injoignable), `message` en français pour l'utilisateur, `champs` (pour un `422` : un message français par champ, par exemple `{ titre: "Ce champ ne peut pas être vide." }`) | ⏳ |
+| `traduireErreurs422(detail)` | `erreurs.ts` | — | `422` | les messages français par champ, à partir du `type` de chaque erreur Pydantic (table en section 6) | ⏳ |
+| `listerTaches(filtres, signal)` | `api.ts` | `GET /taches/?terminee=…&date_echeance_min=…&date_echeance_max=…` | `200`, `0`, `5xx` | un tableau de tâches, trié | ⏳ filtres à créer côté API |
+| `compterTaches(date_ref, signal)` | `api.ts` | `GET /taches/compteurs?date_ref=AAAA-MM-JJ` | `200`, `0`, `5xx` | `{ aujourdhui, prochainement, en_retard, terminees }` | ⏳ route à créer, déclarée **avant** `/taches/{tache_id}` |
+| `creerTache(donnees)` | `api.ts` | `POST /taches/` avec `{ titre, description, etat, date_echeance }` | `201`, `422`, `0`, `5xx` | la tâche créée, avec son `id` et ses dates | ⏳ |
+| `modifierTache(id, donnees)` | `api.ts` | `PUT /taches/{id}` avec `{ titre, description, etat, date_echeance }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ |
+| `changerEtat(id, etat)` | `api.ts` | `PATCH /taches/{id}` avec `{ etat }` | `200`, `404`, `422`, `0`, `5xx` | la tâche modifiée | ⏳ route à créer |
+| `supprimerTache(id)` | `api.ts` | `DELETE /taches/{id}` | `200`, `404`, `0`, `5xx` | la tâche supprimée | ⏳ |
 
 `GET /taches/{tache_id}` n'est pas utilisée par le front dans cette version : le formulaire de modification reçoit la tâche déjà présente dans la liste.
 
 ### 4.6 Cinq pièges de lecture
 
-1. **Aucun composant n'appelle `fetch`.** Tout passe par `useTaches`, qui appelle `services/api.js`. Si un composant semble « charger » quelque chose, c'est qu'il l'a reçu par ses props.
-2. **`onCocher`, `onModifier`, `onSupprimer` ne sont pas définies dans `LigneTache`.** Elles arrivent par les props, depuis `Taches.jsx` (en passant par `ListeTaches`). F12 sur `onCocher` dans `LigneTache` mène à la prop, pas à la fonction : il faut remonter au parent.
-3. **En développement, chaque chargement apparaît deux fois** dans l'onglet Réseau du navigateur. Le mode strict de React (`StrictMode`, dans `main.jsx`) monte les composants deux fois pour repérer les effets mal nettoyés ; la première requête est annulée (statut *canceled*). C'est normal, cela n'arrive pas en production, et aucun message d'erreur ne doit s'afficher.
+1. **Aucun composant n'appelle `fetch`.** Tout passe par `useTaches`, qui appelle `services/api.ts`. Si un composant semble « charger » quelque chose, c'est qu'il l'a reçu par ses props.
+2. **`onCocher`, `onModifier`, `onSupprimer` ne sont pas définies dans `LigneTache`.** Elles arrivent par les props, depuis `Taches.tsx` (en passant par `ListeTaches`). F12 sur `onCocher` dans `LigneTache` mène à la prop, pas à la fonction : il faut remonter au parent.
+3. **En développement, chaque chargement apparaît deux fois** dans l'onglet Réseau du navigateur. Le mode strict de React (`StrictMode`, dans `main.tsx`) monte les composants deux fois pour repérer les effets mal nettoyés ; la première requête est annulée (statut *canceled*). C'est normal, cela n'arrive pas en production, et aucun message d'erreur ne doit s'afficher.
 4. **Le JavaScript du front s'exécute dans le navigateur, pas dans le conteneur `front`.** Il ne connaît donc pas les noms du réseau Docker (`api`, `db`) : il appelle `http://localhost:8000` en développement et `/api` en production (voir section 9).
 5. **Deux sortes de dates.** `date_echeance` est un jour du calendrier (`"2026-11-20"`, sans heure ni fuseau) ; `date_creation` et `date_maj` sont des instants (`"2026-11-18T21:30:00Z"`, en UTC). Elles ne se lisent pas et ne s'affichent pas avec les mêmes fonctions (section 4.4).
 
@@ -266,11 +273,11 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 L'utilisateur coche « Courses » (`id` 4) dans la vue Aujourd'hui.
 
 ```
-LigneTache : la case change → onCocher(tache)                              components/LigneTache/LigneTache.jsx
- → Taches : onCocher est la fonction cocher fournie par useTaches          pages/Taches.jsx
- → useTaches.cocher(tache)                                                 hooks/useTaches.js
+LigneTache : la case change → onCocher(tache)                              components/LigneTache/LigneTache.tsx
+ → Taches : onCocher est la fonction cocher fournie par useTaches          pages/Taches.tsx
+ → useTaches.cocher(tache)                                                 hooks/useTaches.ts
      → retire tout de suite « Courses » de la liste affichée (mise à jour optimiste)
-     → changerEtat(4, "terminee")                                          services/api.js
+     → changerEtat(4, "terminee")                                          services/api.ts
          → requete() : PATCH http://localhost:8000/taches/4   {"etat": "terminee"}
          → le navigateur envoie d'abord une requête OPTIONS (vérification CORS : méthode PATCH + JSON)
              ← CORSMiddleware répond : l'origine http://localhost:5173 est autorisée   backend/app/main.py
@@ -306,7 +313,7 @@ Les noms exacts du schéma et de la fonction de `crud` pour PATCH seront fixés 
 | `500`, erreur du serveur | `ErreurApi`, statut `5xx` | « Le serveur a rencontré une erreur. Réessayez dans un instant. » |
 | Échec de la case à cocher | `useTaches.cocher` | La tâche reprend sa place, avec le message correspondant au cas (une des lignes ci-dessus). |
 | Double clic sur « Enregistrer » | `FormulaireTache` | Le bouton est désactivé pendant l'envoi : une seule tâche est créée. |
-| URL ou vue inconnue | `App.jsx` (route `*`), `Taches.jsx` | « Page introuvable » et un lien vers l'accueil. |
+| URL ou vue inconnue | `App.tsx` (route `*`), `Taches.tsx` | « Page introuvable » et un lien vers l'accueil. |
 | Mémoire du navigateur bloquée (`localStorage`, en navigation privée stricte) | script de thème et `useTheme` | Rien de visible : le thème du système s'applique, le choix n'est simplement pas mémorisé. |
 
 **Traduction des erreurs `422`.** FastAPI renvoie une liste d'erreurs Pydantic ; chacune a un `loc` (où : `["body", "titre"]`), un `type` (quoi : code stable) et un `msg` (texte anglais, jamais affiché). `traduireErreurs422` choisit le message à partir du `type` :
@@ -434,7 +441,7 @@ Une seule variable, `VITE_API_URL`, mais deux fichiers, parce que sa valeur dép
 | `frontend/.env.example` | oui | personne (modèle) | `http://localhost:8000` | Montre quelles variables remplir. |
 | `frontend/.env.production` | oui | `npm run build` (production) | `/api` | Le `.dockerignore` exclut `.env` de l'image (règle : aucun `.env` dans une image). Sans ce fichier, le build fait dans Docker ne trouverait aucune valeur et `VITE_API_URL` vaudrait `undefined`. Il ne contient aucune donnée sensible, il peut donc être publié. |
 
-`services/api.js` lit la variable avec `import.meta.env.VITE_API_URL`. Deux règles propres à Vite :
+`services/api.ts` lit la variable avec `import.meta.env.VITE_API_URL`. Deux règles propres à Vite :
 
 - **Seules les variables qui commencent par `VITE_` sont visibles dans le code du front**, et elles sont **écrites en clair dans les fichiers JavaScript compilés** : n'importe quel visiteur peut les lire. On n'y met donc jamais de secret.
 - **Elles sont lues au moment du build** (`npm run build`), pas à l'exécution : changer leur valeur demande de recompiler (ou de relancer `npm run dev`). Pendant `npm run build`, `.env.production` est prioritaire sur `.env`.
