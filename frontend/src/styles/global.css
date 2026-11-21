@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "./theme.css";
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background-image: linear-gradient(var(--couleur-fond-debut), var(--couleur-fond-fin));
+    color: var(--couleur-texte);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--couleur-focus);
+    outline-offset: 2px;
+  }
+}

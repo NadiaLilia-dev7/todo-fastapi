@@ -16,7 +16,7 @@ Légende des états : ✅ fait et utilisé · ⏳ prévu, pas encore branché
 
 **Utilisateurs.** Une personne qui gère ses propres tâches. La première version n'a ni comptes ni partage : l'API n'a pas d'authentification, l'application est donc prévue pour tourner en local, pour un seul utilisateur. Elle ne doit pas être exposée sur Internet telle quelle.
 
-**Ce que le projet montre.** Une application complète, de l'interface à la base : React et TypeScript (Vite, React Router) pour l'interface, FastAPI pour l'API, PostgreSQL pour les données, et Docker Compose pour lancer l'ensemble en une commande.
+**Ce que le projet montre.** Une application complète, de l'interface à la base : React, TypeScript et Tailwind CSS (Vite, React Router) pour l'interface, FastAPI pour l'API, PostgreSQL pour les données, et Docker Compose pour lancer l'ensemble en une commande.
 
 **Identité.** La disposition de la page Tâches s'inspire des applications de gestion de tâches du marché (barre latérale de vues, liste, case à cocher). Le nom et les couleurs sont propres au projet. L'application s'appelle **« Hype Motiv »** (nom technique : `hype-motiv`). Il n'y a pas de logo dessiné : le nom, écrit dans la police de l'application, sert de logo dans la Navbar. L'icône de l'onglet est un « H ».
 
@@ -92,8 +92,9 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **Vite** pour créer et compiler le projet | Serveur de développement qui démarre instantanément et recharge la page à chaque modification ; `npm run build` produit des fichiers statiques optimisés (`dist/`), servis en production par nginx. | Create React App, l'ancien outil, n'est plus maintenu par l'équipe React depuis 2025. |
 | **React Router**, une URL par écran | Le bouton Retour, les favoris et le rechargement de la page fonctionnent comme sur un site classique. | Une seule URL pour tout : F5 ramène à l'accueil, impossible d'envoyer le lien d'une vue. |
 | **La vue dans l'URL** (`/taches/en-retard`) plutôt que dans un `useState` | La vue affichée est une information que l'utilisateur doit pouvoir retrouver, mettre en favori ou partager. | Après un rechargement, on revient toujours sur Aujourd'hui. |
-| **CSS Modules** (`LigneTache.module.css`) | Vite rend chaque nom de classe unique : la classe `.titre` de `LigneTache` ne peut pas modifier la classe `.titre` du `Hero`. Rien à installer, c'est intégré à Vite. | Un seul espace de noms pour tout le CSS : deux composants qui utilisent le même nom de classe se cassent mutuellement. |
+| **Tailwind CSS 4** avec son plugin Vite, sans `tailwind.config.js` ni PostCSS | Les styles sont écrits dans le JSX avec des classes : un composant tient en un seul fichier, et le style d'un composant ne peut pas casser celui d'un autre. Seules les classes utilisées partent dans le site. | Un fichier CSS par composant à garder synchronisé avec son JSX, et des noms de classes à inventer. |
 | **Variables CSS nommées par leur rôle** (`--couleur-texte`, pas `--bleu`), dans un seul fichier (`theme.css`) | Changer de thème revient à redéfinir les valeurs ; les composants n'ont pas à savoir quel thème est actif. | Les couleurs seraient recopiées dans chaque fichier et le thème jour demanderait de modifier tous les composants. |
+| **Variables exposées avec `@theme inline`, palette par défaut retirée** (`--color-*: initial`) | Une classe comme `bg-surface` lit `var(--couleur-surface)` et change de thème toute seule, sans `dark:`. Seules les couleurs de la charte existent. | Des classes `dark:` sur chaque élément, et des couleurs hors charte comme `bg-blue-500` acceptées sans erreur. |
 | **`services/api.ts`**, le seul fichier qui parle au serveur | Même rôle que `app/crud/` côté Python : l'adresse de l'API, l'envoi du JSON et la traduction des erreurs sont écrits une seule fois. | Des `fetch` dans chaque composant, une gestion d'erreurs recopiée (et oubliée par endroits), et une route renommée qu'il faut chercher partout. |
 | **L'adresse de l'API dans les fichiers d'environnement** (`VITE_API_URL`) | L'adresse change entre le développement (`http://localhost:8000`) et la production (`/api`). Détail en section 8. | Il faudrait modifier le code pour chaque environnement. |
 | **Un hook `useTaches`** qui regroupe la logique des tâches | Le chargement, les erreurs et les mises à jour de la liste et des compteurs sont au même endroit, hors de l'affichage. La page `Taches.tsx` reste courte et lisible. | `Taches.tsx` mélangerait affichage, appels à l'API et gestion d'erreurs sur des centaines de lignes. |
@@ -114,7 +115,7 @@ L'application fonctionne de la même façon à Paris, à Montréal ou à Tokyo, 
 | **ESLint** avec `typescript-eslint` | Signale les variables inutilisées, les imports manquants et les oublis dans les dépendances de `useEffect`, et refuse `any` et `@ts-ignore`, avant même d'ouvrir le navigateur. | Ces erreurs ne se voient qu'à l'exécution, parfois longtemps après. |
 | **En production, nginx sert le front et relaie `/api` vers l'API** | Le navigateur ne connaît qu'une seule adresse : pas de CORS en production, l'API n'a pas besoin d'être exposée directement, et le même build fonctionne quel que soit le serveur. | Il faudrait publier le port de l'API et figer son adresse dans le build. |
 | **TypeScript en mode strict** (version 5.9.3) | Les fautes de nom, les types incorrects et les valeurs `null` oubliées sont signalés avant d'ouvrir le navigateur. `npm run build` lance `tsc -b` avant Vite, car Vite retire les types sans les vérifier. La version 7 n'est pas compatible avec `typescript-eslint` 8.73.0. | Une faute comme `tache.titer` ne se voit qu'à l'exécution, par un affichage vide. |
-| **Pas de bibliothèque CSS ni de gestionnaire d'état** | À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
+| **Pas de gestionnaire d'état** | À cette taille, `useState` et un hook suffisent. Tout outil supplémentaire sera proposé et justifié avant d'être ajouté. | — |
 | **Description facultative** (décision de Nadia) | Obliger à écrire une description pour « Acheter du pain » freine la saisie. Le front envoie `null` quand le champ est vide ; l'API accepte `null` mais refuse la chaîne vide `""`, pour qu'une tâche sans description soit toujours enregistrée de la même façon (`NULL`). En base, la colonne reste nullable (`Mapped[str | None]`), dans la migration qui réécrit le modèle et passe les autres colonnes en `NOT NULL` (ARCHITECTURE.md, étape 4.6). | Le formulaire bloquerait tant que la description est vide ; ou bien la base mélangerait `""` et `NULL` pour dire la même chose, et chaque filtre devrait tester les deux. |
 
 ---
@@ -136,7 +137,7 @@ frontend/
 ├── index.html            la page unique ; contient le script qui applique le thème avant l'affichage
 ├── package.json          dépendances et scripts : dev, build (tsc -b puis vite build), lint, preview
 ├── package-lock.json     versions exactes installées (dans Git : même installation partout)
-├── vite.config.ts        réglages de Vite
+├── vite.config.ts        réglages de Vite : plugins React et Tailwind, port
 ├── tsconfig.json         point de départ de tsc -b : renvoie vers les deux fichiers suivants
 ├── tsconfig.app.json     règles TypeScript du code du navigateur (src/)
 ├── tsconfig.node.json    règles TypeScript de vite.config.ts (Node)
@@ -147,13 +148,13 @@ frontend/
 ├── public/               fichiers copiés tels quels
 │   └── favicon.svg       l'icône de l'onglet : un « H » jaune sur fond violet
 └── src/
-    ├── main.tsx          point d'entrée : démarre React, charge theme.css et global.css, active le routeur
+    ├── main.tsx          point d'entrée : démarre React, charge styles/global.css, active le routeur
     ├── App.tsx           UNIQUEMENT de l'assemblage : Navbar + routes
     ├── vite-env.d.ts     types de import.meta.env : déclare VITE_API_URL
     ├── assets/           images éventuelles (la police vient de npm, voir section 7.4)
     ├── styles/
-    │   ├── theme.css     variables : couleurs des deux thèmes, polices, tailles, espacements
-    │   └── global.css    règles communes : fond, texte, liens, boutons, focus
+    │   ├── theme.css     variables des deux thèmes, exposées à Tailwind avec @theme inline
+    │   └── global.css    entrée CSS unique : imports, puis fond, texte et focus visible
     ├── services/
     │   ├── api.ts        TOUS les appels à l'API (équivalent de crud/ côté Python)
     │   └── erreurs.ts    ErreurApi et traduction des erreurs de l'API en messages français
@@ -165,9 +166,9 @@ frontend/
     ├── constants/
     │   ├── etats.ts      les trois valeurs exactes de l'API et leurs libellés affichés
     │   └── vues.ts       les quatre vues : URL, libellé, filtres envoyés à l'API, message si vide
-    ├── components/       un dossier par composant : Composant.tsx + Composant.module.css
-    │   ├── Navbar/  BoutonTheme/  Hero/  Sidebar/
-    │   ├── ListeTaches/  LigneTache/  FormulaireTache/  Dialogue/
+    ├── components/       un composant = un rôle = un fichier
+    │   ├── Navbar.tsx  BoutonTheme.tsx  Hero.tsx  Sidebar.tsx
+    │   ├── ListeTaches.tsx  LigneTache.tsx  FormulaireTache.tsx  Dialogue.tsx
     └── pages/
         ├── Accueil.tsx           Hero + présentation
         ├── Taches.tsx            Sidebar + ListeTaches + dialogues
@@ -185,8 +186,8 @@ frontend/
 - `.nvmrc` : la version de Node est écrite dans le projet. Sur une autre machine, `nvm install`, lancé sans numéro dans `frontend/`, lit ce fichier, installe cette version et l'active.
 - `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` : le code de `src/` tourne dans le navigateur et `vite.config.ts` dans Node. Deux configurations séparent leurs types : `process.env` est refusé dans `src/`, et `document` dans `vite.config.ts`.
 - `src/vite-env.d.ts` : déclare `VITE_API_URL`. Avec `strictImportMetaEnv`, une faute comme `VITE_API_UR` est refusée à la vérification des types.
-- `BoutonTheme/` : la bascule de thème a sa propre logique et ses propres règles d'accessibilité ; la Navbar ne fait que la placer.
-- `Dialogue/` : le formulaire et la confirmation de suppression utilisent la même fenêtre `<dialog>`.
+- `BoutonTheme.tsx` : la bascule de thème a sa propre logique et ses propres règles d'accessibilité ; la Navbar ne fait que la placer.
+- `Dialogue.tsx` : le formulaire et la confirmation de suppression utilisent la même fenêtre `<dialog>`.
 - `PageIntrouvable.tsx` : une URL inconnue doit afficher un message, pas une page blanche.
 
 ### 4.2 Le point de départ, et comment suivre le fil
@@ -211,14 +212,14 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 | `Accueil` | `pages/Accueil.tsx` | `App.tsx`, route `/` | Hero et présentation | — | aucun | ⏳ |
 | `Taches` | `pages/Taches.tsx` | `App.tsx`, route `/taches/:vue` | Lit la vue dans l'URL, appelle `useTaches`, ouvre et ferme le formulaire et la confirmation, gère l'ouverture du menu sur téléphone | — (lit `:vue` avec `useParams`) | toutes, par `useTaches` | ⏳ |
 | `PageIntrouvable` | `pages/PageIntrouvable.tsx` | `App.tsx` (route `*`), `Taches.tsx` (vue inconnue) | Message et lien vers l'accueil | — | aucun | ⏳ |
-| `Navbar` | `components/Navbar/Navbar.tsx` | `App.tsx` | Lien d'évitement, nom « Hype Motiv » (qui sert de logo), liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
-| `BoutonTheme` | `components/BoutonTheme/BoutonTheme.tsx` | `Navbar` | Bascule jour / nuit | — (utilise `useTheme`) | aucun | ⏳ |
-| `Hero` | `components/Hero/Hero.tsx` | `Accueil` | Titre, phrase de présentation, bouton vers les tâches | — | aucun | ⏳ |
-| `Sidebar` | `components/Sidebar/Sidebar.tsx` | `Taches` | Liens des quatre vues avec leur compteur, bouton « Ajouter une tâche » ; panneau escamotable sur téléphone | `compteurs`, `ouverte`, `onFermer`, `onAjouter` | aucun | ⏳ |
-| `ListeTaches` | `components/ListeTaches/ListeTaches.tsx` | `Taches` | Affiche, selon le cas : chargement, erreur, liste vide ou liste de `LigneTache` | `taches`, `statut`, `erreur`, `vue`, `onCocher`, `onModifier`, `onSupprimer`, `onReessayer` | aucun | ⏳ |
-| `LigneTache` | `components/LigneTache/LigneTache.tsx` | `ListeTaches` | Une tâche : case à cocher, titre, description, échéance, état, boutons Modifier et Supprimer | `tache`, `onCocher`, `onModifier`, `onSupprimer` | aucun | ⏳ |
-| `FormulaireTache` | `components/FormulaireTache/FormulaireTache.tsx` | `Taches`, à l'intérieur d'un `Dialogue` | Ajout et modification : champs, validation, messages d'erreur, envoi ; en modification, affiche la date de création et de modification à l'heure locale | `tacheInitiale` (absente pour un ajout), `dateParDefaut`, `onEnregistrer`, `onAnnuler` | aucun directement : `onEnregistrer` vient de `useTaches` | ⏳ |
-| `Dialogue` | `components/Dialogue/Dialogue.tsx` | `Taches` | Enveloppe l'élément `<dialog>` : titre, fermeture par Échap, focus | `titre`, `ouvert`, `onFermer`, `children` | aucun | ⏳ |
+| `Navbar` | `components/Navbar.tsx` | `App.tsx` | Lien d'évitement, nom « Hype Motiv » (qui sert de logo), liens Accueil et Mes tâches, place `BoutonTheme` | — | aucun | ⏳ |
+| `BoutonTheme` | `components/BoutonTheme.tsx` | `Navbar` | Bascule jour / nuit | — (utilise `useTheme`) | aucun | ⏳ |
+| `Hero` | `components/Hero.tsx` | `Accueil` | Titre, phrase de présentation, bouton vers les tâches | — | aucun | ⏳ |
+| `Sidebar` | `components/Sidebar.tsx` | `Taches` | Liens des quatre vues avec leur compteur, bouton « Ajouter une tâche » ; panneau escamotable sur téléphone | `compteurs`, `ouverte`, `onFermer`, `onAjouter` | aucun | ⏳ |
+| `ListeTaches` | `components/ListeTaches.tsx` | `Taches` | Affiche, selon le cas : chargement, erreur, liste vide ou liste de `LigneTache` | `taches`, `statut`, `erreur`, `vue`, `onCocher`, `onModifier`, `onSupprimer`, `onReessayer` | aucun | ⏳ |
+| `LigneTache` | `components/LigneTache.tsx` | `ListeTaches` | Une tâche : case à cocher, titre, description, échéance, état, boutons Modifier et Supprimer | `tache`, `onCocher`, `onModifier`, `onSupprimer` | aucun | ⏳ |
+| `FormulaireTache` | `components/FormulaireTache.tsx` | `Taches`, à l'intérieur d'un `Dialogue` | Ajout et modification : champs, validation, messages d'erreur, envoi ; en modification, affiche la date de création et de modification à l'heure locale | `tacheInitiale` (absente pour un ajout), `dateParDefaut`, `onEnregistrer`, `onAnnuler` | aucun directement : `onEnregistrer` vient de `useTaches` | ⏳ |
+| `Dialogue` | `components/Dialogue.tsx` | `Taches` | Enveloppe l'élément `<dialog>` : titre, fermeture par Échap, focus | `titre`, `ouvert`, `onFermer`, `children` | aucun | ⏳ |
 
 ### 4.4 Hooks, utilitaires et constantes
 
@@ -266,6 +267,14 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 4. **Le JavaScript du front s'exécute dans le navigateur, pas dans le conteneur `front`.** Il ne connaît donc pas les noms du réseau Docker (`api`, `db`) : il appelle `http://localhost:8000` en développement et `/api` en production (voir section 9).
 5. **Deux sortes de dates.** `date_echeance` est un jour du calendrier (`"2026-11-20"`, sans heure ni fuseau) ; `date_creation` et `date_maj` sont des instants (`"2026-11-18T21:30:00Z"`, en UTC). Elles ne se lisent pas et ne s'affichent pas avec les mêmes fonctions (section 4.4).
 
+### 4.7 Règles d'organisation
+
+1. Un composant = un seul élément = un seul rôle = un seul fichier, sauf quand un regroupement est vraiment nécessaire et pratique.
+2. Les pages assemblent les composants. Elles ne contiennent ni `fetch`, ni logique métier, ni gros bloc de JSX.
+3. La logique va dans `hooks/`, les appels à l'API dans `services/api.ts`.
+4. Pas de fichier fourre-tout (`utils.ts`, `helpers.ts`, `common.tsx`, `shared.ts`, `misc.ts`, `types.ts` général). Chaque fichier porte le nom de son rôle exact, comme `utils/dates.ts`.
+5. `theme.css` contient seulement les variables de la charte, et `global.css` seulement les imports et les règles de base.
+
 ---
 
 ## 5. Le trajet d'une action : cocher une tâche
@@ -273,7 +282,7 @@ Dans VS Code, **F12** (Atteindre la définition) sur un nom importé ouvre le fi
 L'utilisateur coche « Courses » (`id` 4) dans la vue Aujourd'hui.
 
 ```
-LigneTache : la case change → onCocher(tache)                              components/LigneTache/LigneTache.tsx
+LigneTache : la case change → onCocher(tache)                              components/LigneTache.tsx
  → Taches : onCocher est la fonction cocher fournie par useTaches          pages/Taches.tsx
  → useTaches.cocher(tache)                                                 hooks/useTaches.ts
      → retire tout de suite « Courses » de la liste affichée (mise à jour optimiste)
@@ -349,7 +358,8 @@ Fond de page : dégradé `#20136A` → `#1111AF`. Contrastes donnés « sur `#20
 | Texte principal | `--couleur-texte` | `#FFFFFF` | 15,4 · 12,2 |
 | Texte secondaire (descriptions, dates, compteurs) | `--couleur-texte-secondaire` | `#CFC9FF` | 9,9 · 7,8 |
 | Nom de l'application | `--couleur-marque` | `#ECC100` | 8,9 · 7,1 |
-| Fond des boutons principaux (survol) | `--couleur-bouton-fond` | `#AF117B` (`#8E0E64`) | texte blanc : 6,6 (8,8) |
+| Fond des boutons principaux | `--couleur-bouton-fond` | `#AF117B` | texte blanc : 6,6 |
+| Fond des boutons au survol | `--couleur-bouton-fond-survol` | `#8E0E64` | texte blanc : 8,8 |
 | Texte des boutons | `--couleur-bouton-texte` | `#FFFFFF` | — |
 | Accent utilisé comme texte (liens, vue active) | `--couleur-accent` | `#FF8AD0` | 7,2 · 5,7 |
 | Bordures (champs, case à cocher, séparateurs) | `--couleur-bordure` | `#9D97E0` | 5,8 · 4,6 |
@@ -370,7 +380,8 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 | Texte principal | `--couleur-texte` | `#20136A` | 15,4 · 13,8 |
 | Texte secondaire | `--couleur-texte-secondaire` | `#55508A` | 7,2 · 6,5 |
 | Nom de l'application | `--couleur-marque` | `#806500` | 5,6 · 5,0 |
-| Fond des boutons principaux (survol) | `--couleur-bouton-fond` | `#AF117B` (`#8E0E64`) | texte blanc : 6,6 (8,8) |
+| Fond des boutons principaux | `--couleur-bouton-fond` | `#AF117B` | texte blanc : 6,6 |
+| Fond des boutons au survol | `--couleur-bouton-fond-survol` | `#8E0E64` | texte blanc : 8,8 |
 | Texte des boutons | `--couleur-bouton-texte` | `#FFFFFF` | — |
 | Accent utilisé comme texte | `--couleur-accent` | `#AF117B` | 6,6 · 5,9 |
 | Bordures | `--couleur-bordure` | `#7A76A8` | 4,2 · 3,8 |
@@ -383,7 +394,7 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 ### 7.3 Fonctionnement de la bascule
 
 1. **Avant l'affichage.** Un court script placé dans le `<head>` de `frontend/index.html` lit le choix mémorisé (`localStorage`, clé `theme`). S'il n'y en a pas, il lit le réglage du système (`prefers-color-scheme`). Puis il pose `data-theme="jour"` ou `data-theme="nuit"` sur la balise `<html>`. Ce script tourne avant que la page soit dessinée. S'il était dans React, qui démarre après le premier affichage, la page apparaîtrait d'abord dans le mauvais thème, puis changerait.
-2. **Dans `theme.css`.** `:root` contient les valeurs du thème nuit ; `:root[data-theme="jour"]` redéfinit **les mêmes variables** avec les valeurs du thème jour. Les composants n'utilisent que les variables. Chaque thème déclare aussi `color-scheme` (`dark` ou `light`), pour que les éléments dessinés par le navigateur (calendrier du champ date, case à cocher, barres de défilement) suivent le thème.
+2. **Dans `theme.css`.** `:root` contient les valeurs du thème nuit ; `:root[data-theme="jour"]` redéfinit **les mêmes variables** avec les valeurs du thème jour. Les composants utilisent seulement les classes Tailwind de la charte, qui lisent ces variables. Chaque thème déclare aussi `color-scheme` (`dark` ou `light`), pour que les éléments dessinés par le navigateur (calendrier du champ date, case à cocher, barres de défilement) suivent le thème.
 3. **Au clic sur `BoutonTheme`.** `useTheme` change `data-theme` et mémorise le choix. Tant que l'utilisateur n'a rien choisi, l'application suit les changements du réglage du système, même page ouverte.
 4. **Robustesse.** Chaque accès à `localStorage` est protégé par `try`/`catch` : le navigateur peut le refuser (navigation privée stricte).
 5. **Production.** Si nginx envoie un jour une politique de sécurité du contenu (CSP), le script du `<head>` devra y être autorisé par son empreinte (hash).
@@ -392,13 +403,13 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 
 ### 7.4 Polices et tailles
 
-- **Police : Inter, pour tout le texte.** Elle est installée par npm avec Fontsource, en version variable (un seul fichier pour toutes les graisses), à une version fixée. Ses fichiers font partie du build : aucune requête vers Google Fonts (adresse IP des visiteurs non transmise, application utilisable hors connexion), et pas de dépendance à un service tiers. Police de secours : celle du système.
-- **`font-variant-numeric: tabular-nums`** pour les heures et les chiffres (compteurs, dates) : chaque chiffre a la même largeur, et les colonnes ne bougent pas quand un nombre change.
+- **Police : Inter, pour tout le texte.** Elle est installée par npm avec Fontsource, en version variable (un seul fichier pour toutes les graisses), à une version fixée. Ses fichiers font partie du build : aucune requête vers Google Fonts (adresse IP des visiteurs non transmise, application utilisable hors connexion), et pas de dépendance à un service tiers. Son nom dans le CSS est `'Inter Variable'`. Police de secours : celle du système.
+- **Classe `tabular-nums`** pour les heures et les chiffres (compteurs, dates) : chaque chiffre a la même largeur, et les colonnes ne bougent pas quand un nombre change.
 - Toutes les tailles sont en `rem` (1 rem = 16 px par défaut) : l'application suit la taille de texte choisie par l'utilisateur dans son navigateur.
 
 ### 7.5 Responsive
 
-- Le CSS est écrit d'abord pour le téléphone, puis complété pour les écrans larges (`@media (min-width: 48rem)`, soit 768 px).
+- Le CSS est écrit d'abord pour le téléphone, puis complété pour les écrans larges (préfixe Tailwind `md:`, soit 48rem ou 768 px).
 - Aucun défilement horizontal dès 320 px de large ; affichage correct avec un zoom de 200 %.
 - Zones cliquables d'au moins 44 × 44 px (case à cocher, boutons, liens de la barre latérale).
 - Sur téléphone, le bouton « Vues » indique si le panneau est ouvert (`aria-expanded`) et quel élément il contrôle (`aria-controls`). À l'ouverture, le focus va dans le panneau ; le reste de la page devient inactif (`inert`) ; à la fermeture, le focus revient sur le bouton « Vues ».
@@ -426,6 +437,14 @@ Fond de page : dégradé `#FFFFFF` → `#F4F1FF` (lavande). Contrastes donnés �
 - Un champ en erreur porte `aria-invalid="true"` et est relié à son message par `aria-describedby` : le lecteur d'écran lit le message en arrivant sur le champ.
 
 **Vérification.** À chaque composant terminé : un parcours complet au clavier, puis l'audit Lighthouse (onglet « Lighthouse » des outils de développement de Chrome, rien à installer), avec un objectif de 100 en accessibilité, dans les deux thèmes.
+
+### 7.7 Règles Tailwind
+
+1. Pas de couleur en dur ni de valeur arbitraire comme `bg-[#123456]`.
+2. Pas de classes `dark:` : les variables changent déjà avec le thème.
+3. Jamais de classe construite comme `` `bg-${couleur}` `` : Tailwind lit le code sans l'exécuter, et cette classe n'existerait pas. Pour choisir une couleur selon une valeur, on utilise une table de classes complètes.
+4. Si une liste de classes se répète, on crée un composant React, pas un `@apply`.
+5. `main.tsx` importe seulement `styles/global.css`, qui importe dans l'ordre `tailwindcss`, la police, puis `theme.css`. Importé à part, `theme.css` ne donnerait aucune classe à Tailwind.
 
 ---
 

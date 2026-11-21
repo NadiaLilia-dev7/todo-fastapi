@@ -19,7 +19,7 @@ Une API REST qui permet de créer, lire, modifier et supprimer des tâches (CRUD
 | Migrations | Alembic | 1.20.1 |
 | Base de données | PostgreSQL, dans Docker | 17 |
 | Configuration (`.env` et variables d'environnement, vérifiées au démarrage) | pydantic-settings | 2.16.3 |
-| Front | React + TypeScript 5.9.3 (Vite, React Router) | ⏳ en préparation : voir [FRONTEND.md](FRONTEND.md) |
+| Front | React + TypeScript 5.9.3 + Tailwind CSS 4.3.5 (Vite, React Router) | ⏳ en préparation : voir [FRONTEND.md](FRONTEND.md) |
 
 ---
 
@@ -56,7 +56,7 @@ todo_fastapi/
 ├── docs/
 │   ├── ARCHITECTURE.md   ce document
 │   └── FRONTEND.md       le cahier des charges et la cartographie du front
-├── frontend/             le front React : Vite, React, TypeScript, React Router (détail dans docs/FRONTEND.md)
+├── frontend/             le front React : Vite, React, TypeScript, Tailwind CSS, React Router (détail dans docs/FRONTEND.md)
 └── backend/              ← uvicorn, alembic et pytest se lancent depuis ce dossier
     ├── venv/             bibliothèques Python du projet (jamais dans Git)
     ├── requirements.txt  liste des bibliothèques et de leurs versions
@@ -446,7 +446,9 @@ Deux règles valent pour toutes les étapes :
 
 - [x] **5.1** Projet Vite et React Router, versions fixées, ESLint sans erreur, modèle de départ nettoyé, icône d'onglet « H » à la place de celle de Vite ; `.env`, `.env.example`, `.env.production`. → commit « Front : projet Vite et React Router »
 - [x] **Passage à TypeScript** (avant la 5.2) : fichiers renommés en `.ts` et `.tsx` ; `tsconfig.json` avec une configuration pour le navigateur et une pour Node ; règles strictes ; `VITE_API_URL` typée ; ESLint avec `typescript-eslint` ; `npm run build` lance `tsc -b` avant Vite. → commit « Front : passage à TypeScript »
-- [ ] **5.2** Charte : `theme.css` (deux thèmes), police Inter installée par npm (Fontsource, version variable fixée), `global.css`, script de thème dans `index.html`, `useTheme`, `BoutonTheme`. → commit « Front : charte graphique et thèmes jour/nuit »
+- [ ] **5.2** Charte et thèmes jour/nuit :
+  - [x] Tailwind CSS avec son plugin Vite, `theme.css` (deux thèmes exposés avec `@theme inline`), police Inter installée par npm (Fontsource, version variable fixée), `global.css`, script de thème dans `index.html`. → commit « Front : configuration de Tailwind et de la charte »
+  - [ ] `useTheme`, `BoutonTheme`. → commit « Front : bascule jour/nuit »
 - [ ] **5.3** Fondations : `utils/dates.ts`, `constants/` (états, vues), `services/api.ts` et `services/erreurs.ts`. → commit « Front : dates, constantes et accès à l'API »
 - [ ] **5.4** Navbar, Hero, page d'accueil, routes, page introuvable, titre de l'onglet. → commit « Front : accueil, navigation et routes »
 - [ ] **5.5** API : CORS (origines lues par `Settings`), filtres (`terminee`, `date_echeance_min`, `date_echeance_max`, tri par `date_echeance` puis `id`), `GET /taches/compteurs` déclarée avant `/taches/{tache_id}`, avec leurs tests. Front : `useTaches`, page Tâches, `Sidebar` avec compteurs, `ListeTaches`, `LigneTache` (chargement, liste vide, erreurs). → commits « API : CORS, filtres et compteurs » puis « Front : page Tâches et vues »

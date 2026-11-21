@@ -1,0 +1,59 @@
+:root {
+  color-scheme: dark;
+
+  --couleur-fond-debut: #20136A;
+  --couleur-fond-fin: #1111AF;
+  --couleur-surface: #20136A;
+  --couleur-texte: #FFFFFF;
+  --couleur-texte-secondaire: #CFC9FF;
+  --couleur-marque: #ECC100;
+  --couleur-bouton-fond: #AF117B;
+  --couleur-bouton-fond-survol: #8E0E64;
+  --couleur-bouton-texte: #FFFFFF;
+  --couleur-accent: #FF8AD0;
+  --couleur-bordure: #9D97E0;
+  --couleur-focus: #ECC100;
+  --couleur-danger: #FFB4AB;
+  --couleur-danger-fond: #B3261E;
+}
+
+:root[data-theme="jour"] {
+  color-scheme: light;
+
+  --couleur-fond-debut: #FFFFFF;
+  --couleur-fond-fin: #F4F1FF;
+  --couleur-surface: #FFFFFF;
+  --couleur-texte: #20136A;
+  --couleur-texte-secondaire: #55508A;
+  --couleur-marque: #806500;
+  --couleur-bouton-fond: #AF117B;
+  --couleur-bouton-fond-survol: #8E0E64;
+  --couleur-bouton-texte: #FFFFFF;
+  --couleur-accent: #AF117B;
+  --couleur-bordure: #7A76A8;
+  --couleur-focus: #1111AF;
+  --couleur-danger: #B3261E;
+  --couleur-danger-fond: #B3261E;
+}
+
+@theme inline {
+  /* Sans cette ligne, toute la palette par défaut de Tailwind resterait disponible. */
+  --color-*: initial;
+
+  --color-fond-debut: var(--couleur-fond-debut);
+  --color-fond-fin: var(--couleur-fond-fin);
+  --color-surface: var(--couleur-surface);
+  --color-texte: var(--couleur-texte);
+  --color-texte-secondaire: var(--couleur-texte-secondaire);
+  --color-marque: var(--couleur-marque);
+  --color-bouton-fond: var(--couleur-bouton-fond);
+  --color-bouton-fond-survol: var(--couleur-bouton-fond-survol);
+  --color-bouton-texte: var(--couleur-bouton-texte);
+  --color-accent: var(--couleur-accent);
+  --color-bordure: var(--couleur-bordure);
+  --color-focus: var(--couleur-focus);
+  --color-danger: var(--couleur-danger);
+  --color-danger-fond: var(--couleur-danger-fond);
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+}

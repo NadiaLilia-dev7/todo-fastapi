@@ -5,6 +5,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hype Motiv</title>
+    <script>
+      (() => {
+        let theme = null
+        try {
+          theme = localStorage.getItem('theme')
+        } catch {
+          // Le navigateur peut refuser localStorage en navigation privée stricte.
+        }
+        if (theme !== 'jour' && theme !== 'nuit') {
+          theme = matchMedia('(prefers-color-scheme: light)').matches ? 'jour' : 'nuit'
+        }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
